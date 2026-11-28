@@ -33,11 +33,7 @@ let orderDraft = null;
 let orderStart = "";
 let queuedVideos = new Map();
 let unsubscribeDrafts = null;
-let pollTimer;
-let syncing = false;
 let publishedReady = false;
-let draftsReady = false;
-let autoSyncDisabled = false;
 let editDrafts = new Map();
 let addDraft = newDraft();
 let draft = null;
@@ -194,7 +190,7 @@ async function fillMetadata({ retry = false } = {}) {
   const currentDraft = draft;
   const url = tiktokUrl(fields.tiktokUrl.value);
   if (!currentDraft || !url) return "Paste a valid TikTok link.";
-  if (fields.caption.value.trim() && fields.thumbnailUrl.value.trim() && (!isPhotoLink(url) || currentDraft.photoMedia) && !retry) {
+  if (tiktokId(currentDraft) && fields.caption.value.trim() && fields.thumbnailUrl.value.trim() && (!isPhotoLink(url) || currentDraft.photoMedia) && !retry) {
     setStatus("metadata-status", retry ? "Clear a field to fill it again from TikTok." : "");
     return "";
   }
@@ -214,9 +210,11 @@ async function fillMetadata({ retry = false } = {}) {
       }
       renderSelected();
     }
-    if (canonical && new URL(canonical).pathname.includes("/photo/") && canonical !== url) {
+    if (canonical && /\/(?:video|photo)\/\d+\/?$/.test(new URL(canonical).pathname) && canonical !== url) {
       fields.tiktokUrl.value = currentDraft.tiktokUrl = canonical;
     }
+    currentDraft.tiktokId = tiktokId({ tiktokUrl: currentDraft.tiktokUrl }) ||
+      (/^\d+$/.test(metadata.postId || "") ? metadata.postId : currentDraft.tiktokId);
     if (!fields.caption.value.trim() && metadata.caption) {
       fields.caption.value = draft.caption = metadata.caption;
       draft.captionAuto = true;
@@ -245,6 +243,7 @@ function onUrlInput() {
   if (draft.thumbnailAuto) fields.thumbnailUrl.value = draft.thumbnailUrl = "";
   draft.captionAuto = draft.thumbnailAuto = false;
   draft.photoMedia = null;
+  draft.tiktokId = "";
   draft.authorAvatar = draft.authorHandle = draft.authorName = "";
   if (isPhotoLink(fields.tiktokUrl.value) && !draft.slides.length) draft.slides.push({ itemIds: [], noItems: false });
   renderSelected();
@@ -475,69 +474,6 @@ function tiktokId(video) {
   return String(video.tiktokId || "") || (url ? new URL(url).pathname.match(/\/(?:video|photo)\/(\d+)\/?$/)?.[1] || "" : "");
 }
 
-function startPolling() {
-  if (!publishedReady || !draftsReady || pollTimer) return;
-  void syncTikTok();
-  pollTimer = setInterval(() => {
-    if (!document.hidden && !autoSyncDisabled) void syncTikTok();
-  }, 5 * 60 * 1000);
-}
-
-async function syncTikTok(manual = false) {
-  const admin = auth.currentUser;
-  if (syncing || !admin || !publishedReady || !draftsReady || (autoSyncDisabled && !manual)) return;
-  syncing = true;
-  const button = get("sync-tiktok");
-  button.disabled = true;
-  setStatus("sync-status", "Checking TikTok…");
-  try {
-    const response = await fetch("/api/tiktok-inbox", {
-      headers: { Authorization: "Bearer " + await admin.getIdToken() }
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "TikTok sync could not run.");
-    if (auth.currentUser !== admin) return;
-    if (!data.configured) {
-      autoSyncDisabled = true;
-      setStatus("sync-status", "Connect TikTok in Cloudflare to import new public posts automatically.");
-      return;
-    }
-    autoSyncDisabled = false;
-
-    const known = new Set([...savedVideos.values(), ...queuedVideos.values()].map(tiktokId).filter(Boolean));
-    let imported = 0;
-    for (const entry of data.videos || []) {
-      if (auth.currentUser !== admin) break;
-      const url = tiktokUrl(entry.tiktokUrl);
-      if (!url || !/^\d+$/.test(entry.id) || known.has(entry.id)) continue;
-      const id = "tiktok-" + entry.id;
-      const queued = doc(draftsRef, id);
-      const live = doc(videosRef, id);
-      const inserted = await runTransaction(db, async transaction => {
-        const [draftDoc, liveDoc] = await Promise.all([transaction.get(queued), transaction.get(live)]);
-        if (draftDoc.exists() || liveDoc.exists()) return false;
-        transaction.set(queued, {
-          status: "awaiting", tiktokId: entry.id, tiktokUrl: url,
-          title: "", suggestedTitle: entry.suggestedTitle || "",
-          caption: entry.caption || "", thumbnailUrl: entry.thumbnailUrl || "",
-          captionAuto: Boolean(entry.caption), thumbnailAuto: Boolean(entry.thumbnailUrl),
-          postedAt: entry.postedAt || 0, itemIds: [], items: [],
-          createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-        });
-        return true;
-      });
-      if (inserted) imported += 1;
-      known.add(entry.id);
-    }
-    if (auth.currentUser === admin) setStatus("sync-status", imported ? imported + " new post(s) awaiting confirmation." : "No new public posts found.");
-  } catch (error) {
-    if (auth.currentUser === admin) setStatus("sync-status", error.message || "TikTok sync failed.", true);
-  } finally {
-    syncing = false;
-    button.disabled = false;
-  }
-}
-
 async function invalidateVideoFeed() {
   try {
     const token = await auth.currentUser.getIdToken();
@@ -748,7 +684,6 @@ function resubscribe() {
     savedVideos = new Map(videos.map(video => [video.id, video]));
     drawPublishedVideos();
     publishedReady = true;
-    startPolling();
   }, () => gridMessage(grid, "Couldn’t load videos. Refresh or check your Firestore permissions."));
 
   unsubscribeDrafts?.();
@@ -759,10 +694,7 @@ function resubscribe() {
       .sort((left, right) => (right.postedAt || right.createdAt?.seconds || 0) - (left.postedAt || left.createdAt?.seconds || 0))
       .map(video => ({ ...video, title: video.title || video.suggestedTitle || video.caption || "New TikTok post" }));
     renderVideoGrid(pendingGrid, pending, "No videos awaiting confirmation.");
-    draftsReady = true;
-    startPolling();
   }, () => {
-    draftsReady = false;
     gridMessage(pendingGrid, "The private videoDrafts collection needs admin read and write access.");
   });
 }
@@ -814,6 +746,26 @@ get("video-file").addEventListener("change", event => {
   draft.mediaFile = event.target.files?.[0] || null;
   showMediaFile();
 });
+
+async function saveNewVideo(changes, pending) {
+  const collection = pending ? draftsRef : videosRef;
+  const postId = changes.tiktokId;
+  if (!/^\d+$/.test(postId)) return (await addDoc(collection, changes)).id;
+
+  const id = "tiktok-" + postId;
+  const queued = doc(draftsRef, id);
+  const live = doc(videosRef, id);
+  await runTransaction(db, async transaction => {
+    const [draftEntry, videoEntry] = await Promise.all([transaction.get(queued), transaction.get(live)]);
+    if (videoEntry.exists()) throw new Error("This TikTok post is already published.");
+    if (draftEntry.exists() && draftEntry.data().status !== "dismissed") {
+      throw new Error("This TikTok post is already in Awaiting Confirmation. Open that draft to continue.");
+    }
+    transaction.set(pending ? queued : live, changes);
+    if (!pending && draftEntry.exists()) transaction.delete(queued);
+  });
+  return id;
+}
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
@@ -867,6 +819,7 @@ form.addEventListener("submit", async event => {
     }
     const changes = {
       title, tiktokUrl: url, mediaUrl,
+      tiktokId: url ? tiktokId({ ...savingDraft, tiktokUrl: url }) : "",
       authorAvatar: savingDraft.authorAvatar, authorHandle: savingDraft.authorHandle, authorName: savingDraft.authorName,
       slides: isPhotoLink(url) ? savingDraft.slides : [],
       caption: fields.caption.value.trim(), thumbnailUrl: thumbnail,
@@ -878,7 +831,7 @@ form.addEventListener("submit", async event => {
     let publishedId = savingDraft.id;
     const fromDraft = savingDraft.awaiting ? doc(draftsRef, savingDraft.id) : null;
     if (pending && !fromDraft) {
-      await addDoc(draftsRef, { ...changes, status: "awaiting", createdAt: serverTimestamp() });
+      await saveNewVideo({ ...changes, status: "awaiting", createdAt: serverTimestamp() }, true);
       addDraft = newDraft();
     } else if (fromDraft) {
       const target = doc(videosRef, savingDraft.id);
@@ -893,7 +846,7 @@ form.addEventListener("submit", async event => {
         } else {
           if (existing.exists()) throw new Error("This video is already published.");
           transaction.set(target, {
-            ...changes, tiktokId: tiktokId({ ...savingDraft, tiktokUrl: url }),
+            ...changes,
             sortOrder: newPosition, isActive: true, createdAt: serverTimestamp()
           });
           transaction.delete(fromDraft);
@@ -907,12 +860,11 @@ form.addEventListener("submit", async event => {
         if (!existing.exists() || !sameVersion(savingDraft.version, existing.data().updatedAt)) {
           throw new Error("This video changed elsewhere. Reopen it before saving.");
         }
-        transaction.update(ref, { ...changes, tiktokId: tiktokId({ tiktokUrl: url }) });
+        transaction.update(ref, changes);
       });
       editDrafts.delete(savingDraft.id);
     } else {
-      const entry = await addDoc(videosRef, { ...changes, sortOrder: newPosition, tiktokId: tiktokId({ tiktokUrl: url }), isActive: true, createdAt: serverTimestamp() });
-      publishedId = entry.id;
+      publishedId = await saveNewVideo({ ...changes, sortOrder: newPosition, isActive: true, createdAt: serverTimestamp() }, false);
       addDraft = newDraft();
     }
     const cacheWarning = pending ? "" : await invalidateVideoFeed();
@@ -999,7 +951,6 @@ get("video-library").addEventListener("click", event => {
   if (!editDrafts.has(id)) editDrafts.set(id, newDraft(video));
   showEditor(editDrafts.get(id));
 });
-get("sync-tiktok").addEventListener("click", () => void syncTikTok(true));
 get("fetch-metadata").addEventListener("click", () => {
   if (!tiktokUrl(fields.tiktokUrl.value)) {
     setStatus("metadata-status", "Paste a valid TikTok link.", true);
@@ -1085,9 +1036,7 @@ onAuthStateChanged(auth, user => {
     unsubscribe = null;
     unsubscribeDrafts?.();
     unsubscribeDrafts = null;
-    clearInterval(pollTimer);
-    pollTimer = null;
-    publishedReady = draftsReady = autoSyncDisabled = false;
+    publishedReady = false;
     savedVideos.clear();
     orderDraft = null;
     queuedVideos.clear();

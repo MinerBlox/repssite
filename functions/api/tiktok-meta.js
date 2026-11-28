@@ -99,11 +99,11 @@ function cleanCaption(value) {
     .trim();
 }
 
-async function fetchOEmbed(tiktokUrl) {
+async function fetchOEmbed(tiktokUrl, signal = AbortSignal.timeout(7000)) {
   const endpoint = `https://www.tiktok.com/oembed?url=${encodeURIComponent(tiktokUrl)}`;
   const response = await fetch(endpoint, {
     redirect: "error",
-    signal: AbortSignal.timeout(7000),
+    signal,
     headers: {
       "accept": "application/json",
       "user-agent": "Mozilla/5.0 RepsCentralBot/1.0"
@@ -126,10 +126,10 @@ async function fetchOEmbed(tiktokUrl) {
   };
 }
 
-async function fetchHtmlMeta(tiktokUrl, read = readHtmlMeta) {
+async function fetchHtmlMeta(tiktokUrl, read = readHtmlMeta, signal = AbortSignal.timeout(7000)) {
   const options = {
     redirect: "manual",
-    signal: AbortSignal.timeout(7000),
+    signal,
     headers: {
       "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "accept-language": "en-GB,en;q=0.9",
@@ -217,28 +217,33 @@ export async function onRequest(context) {
     return json({ ok: false, error: "Paste a valid TikTok URL." }, 400);
   }
 
+  const metadata = await lookupTikTokMetadata(tiktokUrl);
+  return metadata ? json(metadata) : json({
+    ok: false,
+    url: tiktokUrl,
+    error: "TikTok didn’t provide metadata. Try a public post link or enter the caption and thumbnail manually."
+  }, 502);
+}
+
+export async function lookupTikTokMetadata(tiktokUrl, signal) {
   const [oembed, page] = await Promise.all([
-    fetchOEmbed(tiktokUrl).catch(() => null),
-    fetchHtmlMeta(tiktokUrl).catch(() => null)
+    fetchOEmbed(tiktokUrl, signal).catch(() => null),
+    fetchHtmlMeta(tiktokUrl, undefined, signal).catch(() => null)
   ]);
   const resolved = page?.url && page.url !== tiktokUrl && !(page.caption && page.thumbnailUrl)
-    ? await fetchOEmbed(page.url).catch(() => null) : null;
+    ? await fetchOEmbed(page.url, signal).catch(() => null) : null;
   const preferred = [resolved, oembed, page].find(meta => meta?.caption || meta?.thumbnailUrl);
   const caption = resolved?.caption || oembed?.caption || page?.caption || "";
   const thumbnailUrl = page?.thumbnailUrl || resolved?.thumbnailUrl || oembed?.thumbnailUrl || "";
   if (caption || thumbnailUrl) {
-    return json({
+    return {
       ...preferred, ok: true, url: page?.url || tiktokUrl, caption, thumbnailUrl,
       postId: page?.postId || resolved?.postId || oembed?.postId || "",
       authorAvatar: page?.authorAvatar || "",
       authorHandle: page?.authorHandle || "",
       authorName: page?.authorName || preferred?.authorName || ""
-    });
+    };
   }
 
-  return json({
-    ok: false,
-    url: tiktokUrl,
-    error: "TikTok didn’t provide metadata. Try a public post link or enter the caption and thumbnail manually."
-  }, 502);
+  return null;
 }
