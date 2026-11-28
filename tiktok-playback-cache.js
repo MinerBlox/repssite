@@ -1,4 +1,4 @@
-import { normalizeTikTokMedia, tikwmOrigin } from "/lib/tiktok-media.js?v=slides";
+import { fetchTemporaryTikTokMedia } from "/lib/tiktok-media.js?v=temporary-media";
 
 const storageKey = "rc-tiktok-media-v4";
 const maxEntries = 32;
@@ -61,16 +61,7 @@ export function lookupTikTokMedia(key, signal) {
 }
 
 async function fetchTikTokMedia(key, signal) {
-  const response = await fetch(tikwmOrigin + "/api/", {
-    method: "POST",
-    body: new URLSearchParams({ url: key, hd: "1" }),
-    credentials: "omit",
-    signal
-  });
-  if (!response.ok) return null;
-  const result = await response.json();
-  if (result.code !== 0) return null;
-  const entry = normalizeTikTokMedia(key, result.data);
+  const entry = await fetchTemporaryTikTokMedia(key, signal);
   return entry && remember(key, entry);
 }
 

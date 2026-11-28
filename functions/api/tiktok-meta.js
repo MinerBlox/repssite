@@ -178,6 +178,10 @@ function readHtmlMeta(html, pageUrl) {
   return {
     source: post ? "post-metadata" : "html",
     postId: postId || "",
+    videoInfo: post?.video ? {
+      width: Number(post.video.width) || 0, height: Number(post.video.height) || 0,
+      duration: Number(post.video.duration) || 0
+    } : undefined,
     authorAvatar: [post?.author?.avatarLarger, post?.author?.avatarMedium, post?.author?.avatarThumb].map(safeCoverUrl).find(Boolean) || "",
     authorHandle: typeof post?.author?.uniqueId === "string" ? post.author.uniqueId : "",
     caption,
@@ -239,6 +243,7 @@ export async function lookupTikTokMetadata(tiktokUrl, signal) {
     return {
       ...preferred, ok: true, url: page?.url || tiktokUrl, caption, thumbnailUrl,
       postId: page?.postId || resolved?.postId || oembed?.postId || "",
+      videoInfo: page?.videoInfo,
       authorAvatar: page?.authorAvatar || "",
       authorHandle: page?.authorHandle || "",
       authorName: page?.authorName || preferred?.authorName || ""

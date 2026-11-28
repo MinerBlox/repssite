@@ -1,13 +1,13 @@
 import { isAdmin } from "./catalog-index.js";
 import { lookupTikTokMetadata } from "./tiktok-meta.js";
 import { openTikTokDraftStore, queueTikTokDrafts } from "../../lib/tiktok-drafts.js";
-import { checkTikTokUploads } from "../../lib/tiktok-detection.js";
+import { checkTikTokUploads, detectionStateKey } from "../../lib/tiktok-detection.js";
 
 function reply(status, body, headers = {}) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 }
 
-async function isScheduler(request, secret) {
+export async function isScheduler(request, secret) {
   const value = request.headers.get("X-RepsCentral-TikTok-Check") || "";
   if (!value || value.length > 512 || typeof secret !== "string" || secret.length < 32) return false;
   const encoder = new TextEncoder();
@@ -15,12 +15,6 @@ async function isScheduler(request, secret) {
     text => crypto.subtle.digest("SHA-256", encoder.encode(text)).then(hash => new Uint8Array(hash))
   ));
   return supplied.reduce((difference, byte, index) => difference | (byte ^ expected[index]), 0) === 0;
-}
-
-function stateKey(request) {
-  const host = new URL(request.url).hostname;
-  const production = ["repscentral.com", "www.repscentral.com", "repscentral.pages.dev"].includes(host);
-  return "private/tiktok-detection/" + (production ? "production" : "preview") + ".json";
 }
 
 export async function onRequest({ request, env }) {
@@ -36,7 +30,7 @@ export async function onRequest({ request, env }) {
     const adminToken = scheduled ? "" : request.headers.get("Authorization").slice(7).trim();
     const result = await checkTikTokUploads({
       bucket: env.CATALOG_INDEX_BUCKET,
-      stateKey: stateKey(request),
+      stateKey: detectionStateKey(request),
       async importDrafts(candidates) {
         const deadline = AbortSignal.timeout(40_000);
         const store = await openTikTokDraftStore(env, deadline, adminToken);

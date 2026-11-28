@@ -1,3 +1,4 @@
+import { initPublishingPanel } from "./publishing.js?v=zernio";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
@@ -15,6 +16,7 @@ const ADMIN_UID = "3jC9pWkF5ZeHIDtd1LrPR1Ptvbz1";
 const app = initializeApp(firebaseConfig);
 enableAppCheck(app);
 const auth = getAuth(app);
+const publishing = initPublishingPanel(auth);
 const db = getFirestore(app);
 const videosRef = collection(db, "videos");
 const draftsRef = collection(db, "videoDrafts");
@@ -499,6 +501,7 @@ async function checkTikTokNow() {
     if (auth.currentUser === admin) setStatus("check-tiktok-status", error.message || "TikTok check failed.", true);
   } finally {
     button.disabled = false;
+    if (auth.currentUser === admin) void publishing.check();
   }
 }
 
@@ -1060,7 +1063,9 @@ onAuthStateChanged(auth, user => {
     catalogueErrors.clear();
     showEditor();
     resubscribe();
+    void publishing.load();
   } else {
+    publishing.reset();
     setStatus("auth-status", "An admin session is required.");
     unsubscribe?.();
     unsubscribe = null;

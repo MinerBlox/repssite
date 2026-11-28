@@ -53,6 +53,14 @@
     .inbox { margin-bottom: 24px; }
     .inbox .actions { justify-content: space-between; margin-bottom: 10px; }
     .inbox .status { margin-bottom: 10px; }
+    .publishing-panel { display: grid; gap: 12px; margin: 0 0 20px; }
+    .publishing-row, .publishing-outcome { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+    .publishing-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .publishing-row > div { flex: 1 1 150px; }
+    .publishing-visibility select { background: var(--surface2); color: var(--text); border: 1px solid var(--border); padding: 6px; border-radius: 7px; }
+    .publishing-job { padding: 10px 0; border-top: 1px solid var(--border); }
+    .publishing-job a { color: var(--blue); overflow-wrap: anywhere; }
+    .publishing-outcome { margin-top: 6px; font-size: 13px; }
     .draft-label { color: var(--blue); font-size: 12px; font-weight: 800; }
     .upload-field { display: grid; gap: 8px; }
     .upload-field input { max-width: 100%; }
@@ -125,6 +133,17 @@
         <p class="status" id="check-tiktok-status" role="status"></p>
         <div class="video-grid" id="pending-videos"><p class="video-grid-message">Loading drafts…</p></div>
       </div>
+      <section class="panel publishing-panel" id="publishing-panel" aria-labelledby="publishing-heading">
+        <div class="actions">
+          <h2 id="publishing-heading">Cross-platform publishing</h2>
+          <button class="btn" id="publishing-accounts" type="button">Check Zernio accounts</button>
+          <button class="btn" id="publishing-refresh" type="button">Check publishing now</button>
+        </div>
+        <p class="hint">Each destination starts off. Enabling it queues future TikTok uploads.</p>
+        <div id="publishing-controls"></div>
+        <p id="publishing-status" class="status" role="status"></p>
+        <div id="publishing-jobs"></div>
+      </section>
       <h2>Published videos</h2>
       <div id="reorder-videos" hidden>
         <label class="reorder-toggle"><input id="start-reorder" type="checkbox"> Rearrange mode</label>
@@ -233,6 +252,6 @@
       <p class="status" id="editor-status" role="status"></p>
     </form>
   </main>
-  <script type="module" src="./manager.js?v=tiktok-detection"></script>
+  <script type="module" src="./manager.js?v=zernio"></script>
 </body>
 </html>

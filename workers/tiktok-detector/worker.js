@@ -14,18 +14,25 @@ export default {
     if (!env.TIKTOK_CHECK_SECRET || !env.TIKTOK_CHECK_URL) {
       throw new Error("Set TIKTOK_CHECK_SECRET and TIKTOK_CHECK_URL on the Worker.");
     }
-    const response = await fetch(env.TIKTOK_CHECK_URL, {
-      method: "POST",
-      redirect: "error",
-      headers: { "X-RepsCentral-TikTok-Check": env.TIKTOK_CHECK_SECRET },
-      signal: AbortSignal.timeout(55_000)
-    });
-    const result = await response.json().catch(() => ({}));
-    if (response.status === 409) {
-      console.info("TikTok check already running.");
-      return;
+    const headers = { "X-RepsCentral-TikTok-Check": env.TIKTOK_CHECK_SECRET };
+    async function run(url, label) {
+      const response = await fetch(url, {
+        method: "POST", redirect: "error", headers, signal: AbortSignal.timeout(55_000)
+      });
+      const result = await response.json().catch(() => ({}));
+      console.info(label, response.status, result);
+      return response.ok || response.status === 409;
     }
-    console.info("TikTok check result", response.status, result);
-    if (!response.ok) throw new Error("TikTok check failed. Pending drafts can retry on the next run.");
+
+    let detectionOk = false;
+    try {
+      detectionOk = await run(env.TIKTOK_CHECK_URL, "TikTok check result");
+    } finally {
+      // Pending cross-posts can progress even when the embed is temporarily unavailable.
+      const publishingUrl = new URL("/api/tiktok-publishing", env.TIKTOK_CHECK_URL);
+      const publishingOk = await run(publishingUrl, "Zernio publishing result");
+      if (!publishingOk) throw new Error("Zernio publishing check failed.");
+    }
+    if (!detectionOk) throw new Error("TikTok check failed. Pending drafts can retry on the next run.");
   }
 };

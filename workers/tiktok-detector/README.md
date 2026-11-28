@@ -75,3 +75,17 @@ The scheduler uses a single Cron Trigger and no public Worker URL. It makes five
 Deploy the Pages changes to the production branch. Set the same four secret names in Pages **Production**, with the production check secret. From this directory deploy the production scheduler using `npx wrangler deploy --env production` and set its secret using `npx wrangler secret put TIKTOK_CHECK_SECRET --env production`. Use your production Pages check secret for that prompt. Remove the dev scheduler’s Cron Trigger once you finish testing if you want a single active schedule.
 
 Turn off the old IFTTT applet after the new scheduler is working. Public TikTok playback and manual URL import remain available.
+
+## Cross-platform publishing through Zernio
+
+Add `ZERNIO_API_KEY` as an encrypted **Cloudflare Pages Preview** secret and redeploy Pages. The scheduled Worker uses the existing check secret to call Pages and does not need the Zernio key. Deploy the updated scheduler Worker from the same folder.
+
+Connect one YouTube channel and one Instagram Creator or Business account in Zernio. The first two connected accounts include publishing and API access. The integration pauses submissions if its account list exceeds two connections. Do not connect TikTok in Zernio for this workflow.
+
+In Video Manager, open **Cross-platform publishing** and click **Check Zernio accounts**. Both destinations start off. Enabling one explicitly records the newest existing TikTok ID and the activation time. Only posts published and detected after that cutoff qualify for that destination. YouTube defaults to **Private** in the control. Select the visibility before enabling it. Instagram uses the connected account's audience settings. Disabling a platform stops new submissions and retries for that activation. Zernio may finish a post it already accepted.
+
+The publisher stages the existing temporary MP4 in Zernio, streams the bytes through Cloudflare, and submits one record per destination. Compatible original covers are included. A caption that exceeds a platform’s cap is shortened at that cap. Posts already submitted are reconciled by their Zernio IDs. Failed posts are retried in place, and ambiguous creates use an idempotency key within Zernio's retry window. A **Needs review** status means the prior outcome could not be confirmed safely.
+
+For a read-only check, leave both destinations off. Use **Check Zernio accounts** to verify the account names. No video gets sent to Zernio until you enable a destination and a qualifying new TikTok is detected. Check the next scheduled Worker run or click **Check publishing now** to refresh statuses.
+
+[Zernio account limits](https://docs.zernio.com/pricing) · [Instagram setup](https://docs.zernio.com/platforms/instagram) · [YouTube setup](https://docs.zernio.com/platforms/youtube)
