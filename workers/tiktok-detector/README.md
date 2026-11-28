@@ -1,6 +1,6 @@
 # Schedule RepsCentral’s TikTok upload checks
 
-The scheduler calls the same Cloudflare Pages function as **Check TikTok now** in Video Manager. That function reads the creator’s public embed page and queues drafts in Firestore for review. The scheduled Worker uses one UTC Cron Trigger. Its handler checks the scheduled time in `Europe/London` and makes requests only at **21:15, 21:30, 21:45, 22:00 and 22:15**, through GMT and BST.
+The scheduler and **Check TikTok now** in Video Manager share the same detection code. The scheduler reads the creator’s public embed page, uses the existing R2 bucket directly, and queues drafts in Firestore for review. The scheduled Worker uses one UTC Cron Trigger. Its handler checks the scheduled time in `Europe/London` and makes requests only at **21:15, 21:30, 21:45, 22:00 and 22:15**, through GMT and BST.
 
 The first successful check records the existing feed through post `7712964485253778710` as historical. Newer IDs are eligible for import. Detection state is stored in the existing private `CATALOG_INDEX_BUCKET` R2 binding. Preview and production use different state keys. Manual and scheduled checks of the same environment share a lock and retry queue. Pending URLs stay queued even if they leave the embed feed. A check processes up to nine pending posts, and unsuccessful posts rotate behind the remaining queue. The public feed exposes a limited set of recent posts, so only uploads visible in a successful feed check can be discovered.
 
@@ -58,27 +58,28 @@ Under **Workers & Pages → repscentral → Settings → Variables and Secrets**
 
 ## 4. Deploy the dev scheduler
 
-From this directory under the `dev` branch, run the commands below with your Cloudflare account. Paste the same `TIKTOK_CHECK_SECRET` from Preview when Wrangler prompts.
+Deploy `repscentral-tiktok-detector-dev` from the `dev` GitHub branch. The Worker config binds `CATALOG_INDEX_BUCKET` to the existing `repscentral-catalog` bucket and selects the existing Preview state keys. Keep the Pages Preview bindings and secrets for Video Manager.
 
-```sh
-npx wrangler login
-npx wrangler deploy
-npx wrangler secret put TIKTOK_CHECK_SECRET
-```
+In **Workers & Pages → repscentral-tiktok-detector-dev → Settings → Variables and Secrets**, add the following as encrypted **Secret** values. Use the same values configured for Pages Preview.
 
-In Cloudflare, open **repscentral-tiktok-detector-dev → Observability → Logs** at the next scheduled UK time. Look for **TikTok check result** and then check **Awaiting Confirmation**. The manual button also retries pending posts. The dev preview uses the site's existing Firebase collections, so test imports create real drafts. Leave them unpublished until ready.
+- `FIREBASE_WEB_API_KEY`
+- `FIREBASE_SYNC_EMAIL`
+- `FIREBASE_SYNC_PASSWORD`
+- `ZERNIO_API_KEY`
 
-The scheduler uses a single Cron Trigger and no public Worker URL. It makes five Pages requests per day, plus any manual checks, and reuses the existing R2 binding. This workload fits the Cloudflare Free allowances on its own. Account-wide usage still counts toward those allowances.
+Keep the existing `TIKTOK_CHECK_SECRET` on the Worker. It must match Pages Preview for the service binding call. The Worker does not need a Pages URL.
+
+At the next scheduled UK time, look in the Worker’s **Observability → Logs** for the `tiktok_automation` run. Drafts appear under **Awaiting Confirmation**. Manual and scheduled detection share the existing retry queue and per-operation locks. Cron and the browser diagnostic also share a scheduler-wide R2 lease. This workload fits the Cloudflare Free allowances on its own. Account-wide usage still counts toward those allowances.
 
 ## 5. Switch to production
 
-Deploy the Pages changes to the production branch. Set the same four secret names in Pages **Production**, with the production check secret. From this directory deploy the production scheduler using `npx wrangler deploy --env production` and set its secret using `npx wrangler secret put TIKTOK_CHECK_SECRET --env production`. Use your production Pages check secret for that prompt. Remove the dev scheduler’s Cron Trigger once you finish testing if you want a single active schedule.
+Deploy the Pages changes to the production branch. Before deploying the production Worker, add the production Pages `CATALOG_INDEX_BUCKET` bucket mapping to `env.production.r2_buckets` in the Worker config. Keep `TIKTOK_STATE_ENV` set to `production`. Configure the equivalent Production secrets on both Pages and the Worker, including the same production `TIKTOK_CHECK_SECRET`. If you want the browser diagnostic in production, bind `TIKTOK_SCHEDULER` in Pages Production to the production scheduler. Remove the dev scheduler’s Cron Trigger once you finish testing if you want a single active schedule.
 
 Turn off the old IFTTT applet after the new scheduler is working. Public TikTok playback and manual URL import remain available.
 
 ## Cross-platform publishing through Zernio
 
-Add `ZERNIO_API_KEY` as an encrypted **Cloudflare Pages Preview** secret and redeploy Pages. The scheduled Worker uses the existing check secret to call Pages and does not need the Zernio key. Deploy the updated scheduler Worker from the same folder.
+Add `ZERNIO_API_KEY` as an encrypted secret in both **Cloudflare Pages Preview** and **repscentral-tiktok-detector-dev** so both the Video Manager and the scheduler can use Zernio.
 
 Connect one YouTube channel and one Instagram Creator or Business account in Zernio. The first two connected accounts include publishing and API access. The integration pauses submissions if its account list exceeds two connections. Do not connect TikTok in Zernio for this workflow.
 
@@ -94,4 +95,4 @@ For a read-only check, leave both destinations off. Use **Check Zernio accounts*
 
 On the Cloudflare **repscentral** Pages project, select **Preview → Settings → Bindings → Add → Service binding**. Name the binding `TIKTOK_SCHEDULER` and select `repscentral-tiktok-detector-dev`. Redeploy Pages after saving the binding. The scheduled Worker keeps its existing settings, and Pages and the Worker share the same existing `TIKTOK_CHECK_SECRET`.
 
-In Dev Video Manager, sign in and choose **REPURPOSE → Run scheduled check now**. This invokes the deployed scheduler as 21:45 UK time. It uses the Worker’s normal Pages URL and check secret, the Pages Firebase sync credentials, and the Pages Zernio API key. It checks the embed, the draft candidates and Firestore read permissions, the sample MP4, the connected accounts, and each enabled destination. It uses the normal scheduler lock and does not commit drafts, create posts, retry a real post, or change any switches. The result includes a Run ID that you can search in the Worker and Pages Observability logs under `tiktok_automation`.
+In Dev Video Manager, sign in and choose **REPURPOSE → Run scheduled check now**. This invokes the deployed scheduler as 21:45 UK time. Pages authenticates the admin and invokes the Worker over the private service binding with the shared check secret. The Worker acquires the R2 lease directly and uses its own Firebase sync credentials and Zernio API key. There is no HTTP callback to Pages. It checks the embed, the draft candidates and Firestore read permissions, the sample MP4, the connected accounts, and each enabled destination. It uses the normal scheduler lock and does not commit drafts, create posts, retry a real post, or change any switches. The result includes a Run ID that you can search in the Worker and Pages Observability logs under `tiktok_automation`.
