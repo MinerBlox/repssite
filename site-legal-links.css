@@ -1,0 +1,5 @@
+footer .site-legal-links { display: inline-flex; flex-wrap: wrap; gap: 8px 16px; }
+footer .site-legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+footer .site-legal-links a:hover { text-decoration-thickness: 2px; }
+footer .footer-links { flex-wrap: wrap; }
+footer.site-legal-footer { padding: 16px 20px 28px; color: var(--muted); font-size: 13px; text-align: center; }

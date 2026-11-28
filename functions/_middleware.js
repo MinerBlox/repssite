@@ -58,7 +58,8 @@ export async function onRequest(context) {
     pathname === "/maintenance/" ||
     pathname === "/maintenance.html" ||
     pathname === "/api/maintenance-bypass" ||
-    pathname === "/api/maintenance-bypass/"
+    pathname === "/api/maintenance-bypass/" ||
+    /^\/(?:privacy|terms)(?:\.html|\/)?$/.test(pathname)
   ) {
     return addSiteStyles(await next());
   }

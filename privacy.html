@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0b">
+  <meta name="description" content="How RepsCentral handles site visits, TikTok videos, Firebase data, and Cloudflare hosting and storage.">
+  <title>Privacy Policy | RepsCentral</title>
+  <link rel="icon" href="/systemimages/repscentrallogo.png">
+  <link rel="shortcut icon" href="/systemimages/repscentrallogo.png">
+  <link rel="apple-touch-icon" href="/systemimages/repscentrallogo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/site-legal-links.css">
+  <link rel="stylesheet" href="/legal.css">
+  <script defer src="/site-viewport-theme.js"></script>
+</head>
+<body class="dark">
+  <div id="root">
+    <nav aria-label="Main navigation">
+      <a href="/?noPopup=1" class="nav-logo">repscentral</a>
+      <div class="nav-links">
+        <a href="/spreadsheet.html" class="nav-link">Spreadsheet</a>
+        <a href="/quality-checks.html" class="nav-link">Quality Checks</a>
+        <a href="/link-converter.html" class="nav-link">Link Converter</a>
+        <a href="/" class="nav-link">Tutorial</a>
+        <a href="/ai.html" class="nav-link">AI Assistant</a>
+        <a href="/videos.html" class="nav-link">Videos</a>
+      </div>
+      <details class="mobile-nav">
+        <summary aria-label="Open navigation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></summary>
+        <div class="mobile-nav-menu">
+          <a href="/spreadsheet.html">Spreadsheet</a>
+          <a href="/quality-checks.html">Quality Checks</a>
+          <a href="/link-converter.html">Link Converter</a>
+          <a href="/">Tutorial</a>
+          <a href="/ai.html">AI Assistant</a>
+          <a href="/videos.html">Videos</a>
+        </div>
+      </details>
+      <button class="nav-theme" id="theme-btn" type="button" aria-label="Switch to light theme">Light</button>
+    </nav>
+    <main class="legal-content">
+      <header class="legal-header">
+        <h1>Privacy Policy</h1>
+        <p class="legal-date">Last updated <time datetime="2026-11-28">28 November 2026</time></p>
+      </header>
+      <article class="legal-card">
+        <section>
+          <h2>Who we are</h2>
+          <p>RepsCentral is a shopping reference site with product catalogues, creator videos, and tools for comparing and finding items. The site operator handles the information described in this notice. You can browse the public pages without creating a RepsCentral account.</p>
+        </section>
+
+        <section>
+          <h2>Site visits and browser storage</h2>
+          <p>When you visit, Cloudflare receives information needed to deliver and protect the site, such as your IP address, requested page, browser information, and request time. Cloudflare Pages serves the site and its APIs. Cloudflare R2 stores catalogue and video feed caches, site-hosted uploads, and cached playback information. Some cached catalogue and video information is served publicly.</p>
+          <p>On pages with site analytics, RepsCentral stores a randomly generated visitor identifier in your browser. Firebase Firestore holds recent presence records with the identifier, page, and last-seen time. We count visits and actions such as opening, copying, or following product links to understand how the site is used. The records used for the live viewer count are distinct from aggregate visit and product statistics.</p>
+          <p>The site uses browser storage to remember settings such as theme, currency, and video volume, and to cache information such as exchange rates or playable video links. Firebase may store administrator sign-in state, and security tools such as Firebase App Check and Google reCAPTCHA Enterprise can process browser and device signals. Embedded players and external services may use their own cookies or browser storage. Your browser may also connect directly to external services for fonts, exchange rates, and images. You can clear RepsCentral’s stored data or manage storage and cookies in your browser settings. This can reset preferences or affect features.</p>
+        </section>
+
+        <section>
+          <h2>TikTok videos and creator authorization</h2>
+          <p>The site operator authorizes RepsCentral’s TikTok integration through TikTok Login Kit. The app requests <code>user.info.basic</code> and <code>video.list</code>. The integration uses TikTok’s Display API to find the connected creator’s public posts and import metadata such as post IDs, share links, titles, captions, cover images, and posting dates. Creator profile information from available metadata, such as a display name, handle, or avatar, may also appear with a video.</p>
+          <p>Imported posts are stored as drafts in Firestore until a site administrator reviews them. Published entries and their linked products may be shown on RepsCentral and included in a Cloudflare R2 feed cache. TikTok credentials are kept server-side. The server refreshes access using a private Cloudflare R2 session record. The integration is read-only. Public viewing is available without authorizing a TikTok account.</p>
+          <p>When a video is opened, the site may request public metadata through TikTok or use TikWM to obtain available playback information for the post. Playback, images, or a fallback embedded player may connect your browser to TikTok or another media host. Those services receive the usual network information needed to respond. Opening TikTok itself is subject to TikTok’s policies.</p>
+        </section>
+
+        <section>
+          <h2>Other tools and information you send</h2>
+          <ul>
+            <li><strong>Administration.</strong> Firebase Authentication handles administrator sign-in. Firestore stores catalogue records, video drafts and published entries, and site statistics. Administrator accounts are used to maintain the site.</li>
+            <li><strong>AI Assistant.</strong> Prompts and recent conversation context are sent through the site’s Cloudflare API to Google Gemini when needed to answer a question. If you submit negative feedback, RepsCentral can save the conversation, submission time, and session information in Firestore to improve the assistant. Keep passwords, payment details, and other sensitive information out of prompts.</li>
+            <li><strong>Quality Checks.</strong> If you request item photos, the site sends the item ID and source marketplace to photo providers including ACBuy and OopBuy.</li>
+            <li><strong>Contact and external links.</strong> If you contact us, we use the information you send to respond. Links to Discord, shopping agents, and marketplaces take you to services with their own privacy practices. A referral link may include RepsCentral’s referral code.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Why we use this information</h2>
+          <p>We use this information to provide the pages and tools you request, keep the site secure, maintain the catalogue, display reviewed creator posts, understand site usage, and respond to requests. Where data-protection law requires a lawful basis, these purposes can involve providing a requested service, our legitimate interests in operating and securing the site, or complying with legal obligations. The connected creator authorizes TikTok access directly through TikTok. Where the law requires consent for a particular activity, that activity requires your consent.</p>
+        </section>
+
+        <section>
+          <h2>Who processes information and where</h2>
+          <p>Cloudflare processes site requests, hosting, and storage. Google processes data through Firebase, reCAPTCHA, and Gemini as described above. TikTok and other media providers handle video metadata or playback. Third-party services can process data in countries other than yours. When transfer rules apply, the relevant safeguards depend on the service and transfer. Contact us for details about a specific request or provider.</p>
+          <p>See the <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare Privacy Policy</a>, <a href="https://firebase.google.com/support/privacy">Firebase privacy information</a>, <a href="https://policies.google.com/privacy">Google Privacy Policy</a>, and <a href="https://www.tiktok.com/legal/page/eea/privacy-policy/en">TikTok Privacy Policy</a> for more information.</p>
+        </section>
+
+        <section>
+          <h2>How long information is kept</h2>
+          <p>Browser preferences and identifiers can remain until you clear them or your browser removes them. The site uses recent activity for the live viewer count, while aggregated statistics may be kept longer to show trends. Catalogue records and creator metadata remain while needed for the catalogue, publishing, and review. Playback caches are refreshed as links expire. Feedback, administrative records, and security information are kept while needed for the purpose they serve, including handling disputes or meeting legal obligations. Providers apply their own retention settings to information they handle.</p>
+        </section>
+
+        <section>
+          <h2>Your rights and how to contact us</h2>
+          <p>Depending on where you live and the circumstances, you may have rights to access, correct, delete, restrict, or receive a copy of your personal information, or object to certain uses. You may withdraw consent where processing relies on it or complain to your data protection authority. If you are in the UK, that authority is the <a href="https://ico.org.uk/make-a-complaint/">Information Commissioner’s Office</a>.</p>
+          <p>A connected creator can revoke RepsCentral’s access in their TikTok app permissions and contact us to request removal of previously imported information. Revoking future access and removing previously imported information are separate steps.</p>
+          <p>Contact the site operator through the <a href="https://discord.gg/3zzVWQcN36">RepsCentral Discord</a>. Ask a moderator for a private way to send your request.</p>
+        </section>
+      </article>
+    </main>
+    <footer class="legal-footer">
+      <div class="legal-footer-inner">
+        <span>© 2026 RepsCentral.</span>
+        <span class="site-legal-links"><a href="/privacy" aria-current="page">Privacy Policy</a><a href="/terms">Terms of Service</a></span>
+      </div>
+    </footer>
+  </div>
+  <script>
+    const toggle = document.getElementById("theme-btn");
+    let theme = "dark";
+    try {
+      if (localStorage.getItem("rc-theme") === "light") theme = "light";
+    } catch {}
+    function applyTheme() {
+      document.body.className = theme;
+      const next = theme === "dark" ? "light" : "dark";
+      toggle.textContent = next === "light" ? "Light" : "Dark";
+      toggle.setAttribute("aria-label", "Switch to " + next + " theme");
+    }
+    applyTheme();
+    toggle.addEventListener("click", () => {
+      theme = theme === "dark" ? "light" : "dark";
+      try { localStorage.setItem("rc-theme", theme); } catch {}
+      applyTheme();
+    });
+  </script>
+</body>
+</html>
