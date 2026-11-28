@@ -3,6 +3,7 @@ const londonTime = new Intl.DateTimeFormat("en-GB", {
 });
 const checkTimes = new Set(["21:15", "21:30", "21:45", "22:00", "22:15"]);
 
+// Cloudflare Cron Triggers use UTC. Filter each scheduled tick in UK local time.
 export function shouldCheckTikTok(scheduledTime) {
   return checkTimes.has(londonTime.format(new Date(scheduledTime)));
 }
