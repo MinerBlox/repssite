@@ -28,9 +28,10 @@
     p { margin: 0; }
     .tabs, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
     .tabs { margin-bottom: 20px; }
+    .manager-tabs { border-bottom: 1px solid var(--border); padding-bottom: 14px; }
     .btn { min-height: 40px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); color: var(--text); font-size: 13px; font-weight: 800; cursor: pointer; }
     .btn:hover { border-color: var(--blue); }
-    .btn.primary, .btn[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: #0a1722; }
+    .btn.primary, .btn[aria-pressed="true"], .btn[aria-selected="true"] { border-color: var(--blue); background: var(--blue); color: #0a1722; }
     .btn.danger { color: var(--red); }
     .btn:disabled { opacity: .6; cursor: wait; }
     .btn:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
@@ -118,140 +119,148 @@
 
   <main id="manager" hidden>
     <h1>Video Manager</h1>
-    <div class="tabs" role="group" aria-label="Video manager">
-      <button class="btn" id="add-tab" type="button" aria-pressed="false">ADD VIDEO</button>
-      <button class="btn" id="view-tab" type="button" aria-pressed="true">VIEW VIDEOS</button>
+    <div class="tabs manager-tabs" role="tablist" aria-label="Video Manager sections">
+      <button class="btn" id="website-tab" type="button" role="tab" aria-controls="website-panel" aria-selected="true">WEBSITE</button>
+      <button class="btn" id="repurpose-tab" type="button" role="tab" aria-controls="publishing-panel" aria-selected="false" tabindex="-1">REPURPOSE</button>
     </div>
 
-    <section id="video-library" aria-label="Saved videos">
-      <p class="status" id="view-status" role="status"></p>
-      <div class="inbox">
-        <div class="actions">
-          <h2>AWAITING CONFIRMATION</h2>
-          <button class="btn" id="check-tiktok" type="button">Check TikTok now</button>
-        </div>
-        <p class="status" id="check-tiktok-status" role="status"></p>
-        <div class="video-grid" id="pending-videos"><p class="video-grid-message">Loading drafts…</p></div>
+    <section id="website-panel" role="tabpanel" aria-labelledby="website-tab">
+      <div class="tabs" role="group" aria-label="Website video tools">
+        <button class="btn" id="add-tab" type="button" aria-pressed="false">ADD VIDEO</button>
+        <button class="btn" id="view-tab" type="button" aria-pressed="true">VIEW VIDEOS</button>
       </div>
-      <section class="panel publishing-panel" id="publishing-panel" aria-labelledby="publishing-heading">
-        <div class="actions">
-          <h2 id="publishing-heading">Cross-platform publishing</h2>
-          <button class="btn" id="publishing-accounts" type="button">Check Zernio accounts</button>
-          <button class="btn" id="publishing-refresh" type="button">Check publishing now</button>
+
+      <section id="video-library" aria-label="Saved videos">
+        <p class="status" id="view-status" role="status"></p>
+        <div class="inbox">
+          <div class="actions">
+            <h2>AWAITING CONFIRMATION</h2>
+            <button class="btn" id="check-tiktok" type="button">Check TikTok now</button>
+          </div>
+          <p class="status" id="check-tiktok-status" role="status"></p>
+          <div class="video-grid" id="pending-videos"><p class="video-grid-message">Loading drafts…</p></div>
         </div>
-        <p class="hint">Each destination starts off. Enabling it queues future TikTok uploads.</p>
-        <div id="publishing-controls"></div>
-        <p id="publishing-status" class="status" role="status"></p>
-        <div id="publishing-jobs"></div>
+        <h2>Published videos</h2>
+        <div id="reorder-videos" hidden>
+          <label class="reorder-toggle"><input id="start-reorder" type="checkbox"> Rearrange mode</label>
+          <div id="reorder-mode" hidden>
+            <p class="hint">Drag the video cards below, or use the arrow keys on a focused card.</p>
+            <button class="btn primary" id="save-order" type="button">Save order</button>
+            <button class="btn" id="cancel-order" type="button">Cancel</button>
+          </div>
+        </div>
+        <div class="video-grid" id="saved-videos"><p class="video-grid-message">Loading videos…</p></div>
       </section>
-      <h2>Published videos</h2>
-      <div id="reorder-videos" hidden>
-        <label class="reorder-toggle"><input id="start-reorder" type="checkbox"> Rearrange mode</label>
-        <div id="reorder-mode" hidden>
-          <p class="hint">Drag the video cards below, or use the arrow keys on a focused card.</p>
-          <button class="btn primary" id="save-order" type="button">Save order</button>
-          <button class="btn" id="cancel-order" type="button">Cancel</button>
+
+      <form class="editor" id="video-editor" hidden>
+        <div class="panel editor">
+          <h2 id="editor-heading">Add video</h2>
+          <p class="draft-label" id="draft-label" hidden>AWAITING CONFIRMATION</p>
+          <div class="field-row">
+            <div class="field">
+              <label for="video-title">Name</label>
+              <input id="video-title" name="title" required>
+            </div>
+
+          </div>
+          <div class="field">
+            <label for="video-url">TikTok video or slideshow link</label>
+            <div class="link-row">
+              <input id="video-url" name="tiktokUrl" type="url" placeholder="https://www.tiktok.com/@…/video/…">
+              <button class="btn" id="fetch-metadata" type="button">Fetch from TikTok</button>
+            </div>
+            <p class="hint">Leave caption and thumbnail blank to fill them from TikTok.</p>
+            <p class="status" id="metadata-status" role="status"></p>
+          </div>
+          <div class="field">
+            <label for="video-media-url">Original video URL</label>
+            <input id="video-media-url" name="mediaUrl" placeholder="https://…/video.mp4">
+            <p class="hint">Add a direct HTTPS video URL or select the original file for the RepsCentral player.</p>
+          </div>
+          <div class="upload-field">
+            <label for="video-file">Original video file</label>
+            <input type="file" id="video-file" accept="video/mp4,video/webm,.mp4,.webm">
+            <p class="hint" id="video-file-status">MP4 or WebM up to 90 MB. The file uploads when you press GO LIVE or SAVE on a published video.</p>
+          </div>
+          <div class="field">
+            <label for="video-caption">Caption</label>
+            <textarea id="video-caption" name="caption"></textarea>
+          </div>
+          <div class="thumbnail-row">
+            <div class="field">
+              <label for="video-thumbnail">Thumbnail URL</label>
+              <input id="video-thumbnail" name="thumbnailUrl" placeholder="https://…">
+            </div>
+            <img class="thumbnail-preview" id="thumbnail-preview" alt="Thumbnail preview" hidden>
+          </div>
+          <div class="field">
+            <div class="actions">
+              <button class="btn" id="toggle-items" type="button" aria-expanded="false" aria-controls="picker">Add items</button>
+              <p class="hint" id="selected-count" aria-live="polite"></p>
+            </div>
+            <section class="slide-controls" id="slide-controls" hidden>
+              <label for="slide-count">Number of slides</label><input id="slide-count" type="number" min="1" max="35">
+              <label for="slide-choice">Assign items to</label><select id="slide-choice"></select>
+              <label class="no-slide-items"><input id="slide-empty" type="checkbox"> No items on this slide</label>
+            </section>
+            <div class="clone-items field">
+              <label for="clone-source">Copy items from another video</label>
+              <div class="clone-row">
+                <select id="clone-source"><option value="">Choose a video</option></select>
+                <button class="btn" id="clone-items" type="button" disabled>Copy items</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="link-dead-name">Unavailable item name</label>
+              <div class="clone-row">
+                <input class="link-dead-name" id="link-dead-name" type="text" maxlength="160">
+                <button class="btn" id="add-link-dead" type="button">Add LINK DEAD item</button>
+              </div>
+            </div>
+            <p class="hint" id="item-order-hint">Drag the item cards to reorder them.</p>
+            <div class="selected" id="selected-items" role="list"></div>
+          </div>
         </div>
-      </div>
-      <div class="video-grid" id="saved-videos"><p class="video-grid-message">Loading videos…</p></div>
+
+        <section class="panel picker" id="picker" aria-label="Choose items for this video" hidden>
+          <div class="tabs" role="group" aria-label="Item source">
+            <button class="btn" id="all-items" type="button" aria-pressed="true">ALL ITEMS</button>
+            <button class="btn" id="video-items" type="button" aria-pressed="false">VIDEO ITEMS</button>
+          </div>
+          <div class="field" id="catalog-search">
+            <label for="item-search">Search the spreadsheet</label>
+            <input class="picker-search" id="item-search" type="search" placeholder="Name, brand, category or item ID" autocomplete="off">
+          </div>
+          <p class="status" id="catalog-status" role="status"></p>
+          <div class="product-grid" id="catalog-results"></div>
+          <div class="actions">
+            <button class="btn" id="more-items" type="button" hidden>Load more items</button>
+            <button class="btn" id="retry-catalog" type="button" hidden>Retry catalogue</button>
+          </div>
+        </section>
+
+        <div class="actions">
+          <button class="btn primary" id="save-video" type="submit">GO LIVE</button>
+          <button class="btn" id="save-draft" type="submit" formnovalidate>SAVE DRAFT</button>
+          <button class="btn" id="discard-video" type="button">DISCARD</button>
+          <button class="btn danger" id="delete-video" type="button" hidden>Delete video</button>
+        </div>
+        <p class="status" id="editor-status" role="status"></p>
+      </form>
     </section>
 
-    <form class="editor" id="video-editor" hidden>
-      <div class="panel editor">
-        <h2 id="editor-heading">Add video</h2>
-        <p class="draft-label" id="draft-label" hidden>AWAITING CONFIRMATION</p>
-        <div class="field-row">
-          <div class="field">
-            <label for="video-title">Name</label>
-            <input id="video-title" name="title" required>
-          </div>
-
-        </div>
-        <div class="field">
-          <label for="video-url">TikTok video or slideshow link</label>
-          <div class="link-row">
-            <input id="video-url" name="tiktokUrl" type="url" placeholder="https://www.tiktok.com/@…/video/…">
-            <button class="btn" id="fetch-metadata" type="button">Fetch from TikTok</button>
-          </div>
-          <p class="hint">Leave caption and thumbnail blank to fill them from TikTok.</p>
-          <p class="status" id="metadata-status" role="status"></p>
-        </div>
-        <div class="field">
-          <label for="video-media-url">Original video URL</label>
-          <input id="video-media-url" name="mediaUrl" placeholder="https://…/video.mp4">
-          <p class="hint">Add a direct HTTPS video URL or select the original file for the RepsCentral player.</p>
-        </div>
-        <div class="upload-field">
-          <label for="video-file">Original video file</label>
-          <input type="file" id="video-file" accept="video/mp4,video/webm,.mp4,.webm">
-          <p class="hint" id="video-file-status">MP4 or WebM up to 90 MB. The file uploads when you press GO LIVE or SAVE on a published video.</p>
-        </div>
-        <div class="field">
-          <label for="video-caption">Caption</label>
-          <textarea id="video-caption" name="caption"></textarea>
-        </div>
-        <div class="thumbnail-row">
-          <div class="field">
-            <label for="video-thumbnail">Thumbnail URL</label>
-            <input id="video-thumbnail" name="thumbnailUrl" placeholder="https://…">
-          </div>
-          <img class="thumbnail-preview" id="thumbnail-preview" alt="Thumbnail preview" hidden>
-        </div>
-        <div class="field">
-          <div class="actions">
-            <button class="btn" id="toggle-items" type="button" aria-expanded="false" aria-controls="picker">Add items</button>
-            <p class="hint" id="selected-count" aria-live="polite"></p>
-          </div>
-          <section class="slide-controls" id="slide-controls" hidden>
-            <label for="slide-count">Number of slides</label><input id="slide-count" type="number" min="1" max="35">
-            <label for="slide-choice">Assign items to</label><select id="slide-choice"></select>
-            <label class="no-slide-items"><input id="slide-empty" type="checkbox"> No items on this slide</label>
-          </section>
-          <div class="clone-items field">
-            <label for="clone-source">Copy items from another video</label>
-            <div class="clone-row">
-              <select id="clone-source"><option value="">Choose a video</option></select>
-              <button class="btn" id="clone-items" type="button" disabled>Copy items</button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="link-dead-name">Unavailable item name</label>
-            <div class="clone-row">
-              <input class="link-dead-name" id="link-dead-name" type="text" maxlength="160">
-              <button class="btn" id="add-link-dead" type="button">Add LINK DEAD item</button>
-            </div>
-          </div>
-          <p class="hint" id="item-order-hint">Drag the item cards to reorder them.</p>
-          <div class="selected" id="selected-items" role="list"></div>
-        </div>
-      </div>
-
-      <section class="panel picker" id="picker" aria-label="Choose items for this video" hidden>
-        <div class="tabs" role="group" aria-label="Item source">
-          <button class="btn" id="all-items" type="button" aria-pressed="true">ALL ITEMS</button>
-          <button class="btn" id="video-items" type="button" aria-pressed="false">VIDEO ITEMS</button>
-        </div>
-        <div class="field" id="catalog-search">
-          <label for="item-search">Search the spreadsheet</label>
-          <input class="picker-search" id="item-search" type="search" placeholder="Name, brand, category or item ID" autocomplete="off">
-        </div>
-        <p class="status" id="catalog-status" role="status"></p>
-        <div class="product-grid" id="catalog-results"></div>
-        <div class="actions">
-          <button class="btn" id="more-items" type="button" hidden>Load more items</button>
-          <button class="btn" id="retry-catalog" type="button" hidden>Retry catalogue</button>
-        </div>
-      </section>
-
+    <section class="panel publishing-panel" id="publishing-panel" role="tabpanel" aria-labelledby="repurpose-tab" hidden>
       <div class="actions">
-        <button class="btn primary" id="save-video" type="submit">GO LIVE</button>
-        <button class="btn" id="save-draft" type="submit" formnovalidate>SAVE DRAFT</button>
-        <button class="btn" id="discard-video" type="button">DISCARD</button>
-        <button class="btn danger" id="delete-video" type="button" hidden>Delete video</button>
+        <h2 id="publishing-heading">Cross-platform publishing</h2>
+        <button class="btn" id="publishing-accounts" type="button">Check Zernio accounts</button>
+        <button class="btn" id="publishing-refresh" type="button">Check publishing now</button>
       </div>
-      <p class="status" id="editor-status" role="status"></p>
-    </form>
+      <p class="hint">Each destination starts off. Enabling it queues future TikTok uploads.</p>
+      <div id="publishing-controls"></div>
+      <p id="publishing-status" class="status" role="status"></p>
+      <div id="publishing-jobs"></div>
+    </section>
   </main>
-  <script type="module" src="./manager.js?v=zernio"></script>
+  <script type="module" src="./manager.js?v=repurpose-tabs"></script>
 </body>
 </html>

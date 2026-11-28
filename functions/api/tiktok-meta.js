@@ -1,3 +1,4 @@
+import { fetchWithoutRedirect } from "../../lib/edge-fetch.js";
 import { officialVideoKey } from "../../lib/tiktok-media.js";
 
 const JSON_HEADERS = {
@@ -101,8 +102,7 @@ function cleanCaption(value) {
 
 async function fetchOEmbed(tiktokUrl, signal = AbortSignal.timeout(7000)) {
   const endpoint = `https://www.tiktok.com/oembed?url=${encodeURIComponent(tiktokUrl)}`;
-  const response = await fetch(endpoint, {
-    redirect: "error",
+  const response = await fetchWithoutRedirect(endpoint, {
     signal,
     headers: {
       "accept": "application/json",
@@ -142,7 +142,9 @@ async function fetchHtmlMeta(tiktokUrl, read = readHtmlMeta, signal = AbortSigna
     const response = await fetch(url, options);
     if (response.status >= 300 && response.status < 400) {
       const destination = response.headers.get("location");
-      const nextUrl = destination && validateTikTokUrl(destination, url);
+      await response.body?.cancel().catch(() => {});
+      const nextUrl = [301, 302, 303, 307, 308].includes(response.status) &&
+        destination && validateTikTokUrl(destination, url);
       if (!nextUrl) throw new Error("TikTok did not redirect to a supported post.");
       url = nextUrl;
       continue;

@@ -1,3 +1,4 @@
+import { fetchWithoutRedirect } from "../../lib/edge-fetch.js";
 import { fetchTikTokAvcKeys, validateTikTokUrl } from "./tiktok-meta.js";
 import { normalizeSharedSlideshow, normalizeTikTokMedia, signedVideoKey } from "../../lib/tiktok-media.js";
 
@@ -93,7 +94,7 @@ export async function onRequestPost({ request, env }) {
     }
     stage = "cdn-verification";
     if (!isSlideshow) {
-      const check = await fetch(media.videoUrl, { method: "HEAD", signal: AbortSignal.timeout(3500) });
+      const check = await fetchWithoutRedirect(media.videoUrl, { method: "HEAD", signal: AbortSignal.timeout(3500) });
       if (!check.ok || signedVideoKey(check.url || media.videoUrl) !== mediaKey ||
           !(check.headers.get("content-type") || "").startsWith("video/")) {
         return json({ error: "The media link is not currently playable." }, 422);

@@ -1,4 +1,5 @@
-import { initPublishingPanel } from "./publishing.js?v=zernio";
+import { fetchWithoutRedirect } from "../../lib/edge-fetch.js";
+import { initPublishingPanel } from "./publishing.js?v=guarded";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
@@ -93,6 +94,30 @@ function renderPreview() {
   preview.hidden = !url;
   if (url && preview.getAttribute("src") !== url) preview.src = url;
   if (!url) preview.removeAttribute("src");
+}
+
+const managerTabs = [get("website-tab"), get("repurpose-tab")];
+
+function selectManagerTab(selected, focus = false) {
+  for (const tab of managerTabs) {
+    const active = tab === selected;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    get(tab.getAttribute("aria-controls")).hidden = !active;
+  }
+  if (focus) selected.focus();
+  if (selected.id === "repurpose-tab") void publishing.load();
+}
+
+for (const tab of managerTabs) {
+  tab.addEventListener("click", () => selectManagerTab(tab));
+  tab.addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? managerTabs[0] : event.key === "End" ? managerTabs[1] :
+      managerTabs.find(other => other !== tab);
+    if (!next.disabled) selectManagerTab(next, true);
+  });
 }
 
 function showEditor(nextDraft = null, message = "") {
@@ -463,7 +488,7 @@ function syncPickButton(button, item) {
 
 function lockControls(lock) {
   saving = lock;
-  for (const control of [...form.elements, get("add-tab"), get("view-tab"), get("sign-out")]) control.disabled = lock;
+  for (const control of [...form.elements, ...managerTabs, get("add-tab"), get("view-tab"), get("sign-out")]) control.disabled = lock;
   get("save-video").textContent = lock ? "WORKING…" : draft?.id && !draft.awaiting ? "SAVE" : "GO LIVE";
 }
 
@@ -483,7 +508,7 @@ async function checkTikTokNow() {
   button.disabled = true;
   setStatus("check-tiktok-status", "Checking TikTok…");
   try {
-    const response = await fetch("/api/tiktok-check", {
+    const response = await fetchWithoutRedirect("/api/tiktok-check", {
       method: "POST",
       headers: { Authorization: "Bearer " + await admin.getIdToken() }
     });
@@ -510,7 +535,7 @@ get("check-tiktok").addEventListener("click", () => void checkTikTokNow());
 async function invalidateVideoFeed() {
   try {
     const token = await auth.currentUser.getIdToken();
-    const response = await fetch("/api/videos-feed", { method: "POST", headers: { Authorization: "Bearer " + token } });
+    const response = await fetchWithoutRedirect("/api/videos-feed", { method: "POST", headers: { Authorization: "Bearer " + token } });
     if (response.ok) return "";
   } catch {}
   return " The public video cache couldn’t be refreshed.";
@@ -765,7 +790,7 @@ async function uploadMedia(file) {
   if (!["video/mp4", "video/webm"].includes(type)) throw new Error("Choose an MP4 or WebM file.");
   if (file.size > 90 * 1024 * 1024) throw new Error("Choose a video file of 90 MB or smaller.");
   setStatus("editor-status", "Uploading your original video…");
-  const response = await fetch("/api/video-media", {
+  const response = await fetchWithoutRedirect("/api/video-media", {
     method: "PUT", body: file,
     headers: { "Content-Type": type, Authorization: "Bearer " + await user.getIdToken() }
   });
@@ -903,7 +928,7 @@ form.addEventListener("submit", async event => {
     const cacheWarning = pending ? "" : await invalidateVideoFeed();
     if (!pending && publishedId && url && savingDraft.photoMedia) {
       const body = JSON.stringify({ id: publishedId, url: mediaCacheKey(url), slideshow: savingDraft.photoMedia, renew: true });
-      void auth.currentUser.getIdToken().then(token => fetch("/api/tiktok-playback", {
+      void auth.currentUser.getIdToken().then(token => fetchWithoutRedirect("/api/tiktok-playback", {
         method: "POST",
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         body,
@@ -1066,6 +1091,7 @@ onAuthStateChanged(auth, user => {
     void publishing.load();
   } else {
     publishing.reset();
+    selectManagerTab(managerTabs[0]);
     setStatus("auth-status", "An admin session is required.");
     unsubscribe?.();
     unsubscribe = null;

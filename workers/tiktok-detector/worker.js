@@ -1,3 +1,5 @@
+import { fetchWithoutRedirect } from "../../lib/edge-fetch.js";
+
 const londonTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
 });
@@ -16,8 +18,8 @@ export default {
     }
     const headers = { "X-RepsCentral-TikTok-Check": env.TIKTOK_CHECK_SECRET };
     async function run(url, label) {
-      const response = await fetch(url, {
-        method: "POST", redirect: "error", headers, signal: AbortSignal.timeout(55_000)
+      const response = await fetchWithoutRedirect(url, {
+        method: "POST", headers, signal: AbortSignal.timeout(55_000)
       });
       const result = await response.json().catch(() => ({}));
       console.info(label, response.status, result);

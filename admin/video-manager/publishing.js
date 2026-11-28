@@ -1,3 +1,5 @@
+import { fetchWithoutRedirect } from "../../lib/edge-fetch.js";
+
 const names = { youtube: "YouTube Shorts", instagram: "Instagram Reels" };
 const stateNames = {
   queued: "Queued", submitted: "Submitted to Zernio", published: "Published",
@@ -107,7 +109,7 @@ export function initPublishingPanel(auth) {
     busy = true;
     if (!quiet) status.textContent = "Checking publishing…";
     try {
-      const response = await fetch("/api/tiktok-publishing" + (withAccounts ? "?accounts=1" : ""), {
+      const response = await fetchWithoutRedirect("/api/tiktok-publishing" + (withAccounts ? "?accounts=1" : ""), {
         method: body ? "POST" : "GET",
         headers: { Authorization: "Bearer " + await admin.getIdToken(), ...(body ? { "Content-Type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined
