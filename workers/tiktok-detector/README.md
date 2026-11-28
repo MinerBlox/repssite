@@ -89,3 +89,9 @@ The publisher stages the existing temporary MP4 in Zernio, streams the bytes thr
 For a read-only check, leave both destinations off. Use **Check Zernio accounts** to verify the account names. No video gets sent to Zernio until you enable a destination and a qualifying new TikTok is detected. Check the next scheduled Worker run or click **Check publishing now** to refresh statuses.
 
 [Zernio account limits](https://docs.zernio.com/pricing) · [Instagram setup](https://docs.zernio.com/platforms/instagram) · [YouTube setup](https://docs.zernio.com/platforms/youtube)
+
+## Run a read-only scheduler test from the browser
+
+On the Cloudflare **repscentral** Pages project, select **Preview → Settings → Bindings → Add → Service binding**. Name the binding `TIKTOK_SCHEDULER` and select `repscentral-tiktok-detector-dev`. Redeploy Pages after saving the binding. The scheduled Worker keeps its existing settings, and Pages and the Worker share the same existing `TIKTOK_CHECK_SECRET`.
+
+In Dev Video Manager, sign in and choose **REPURPOSE → Run scheduled check now**. This invokes the deployed scheduler as 21:45 UK time. It uses the Worker’s normal Pages URL and check secret, the Pages Firebase sync credentials, and the Pages Zernio API key. It checks the embed, the draft candidates and Firestore read permissions, the sample MP4, the connected accounts, and each enabled destination. It uses the normal scheduler lock and does not commit drafts, create posts, retry a real post, or change any switches. The result includes a Run ID that you can search in the Worker and Pages Observability logs under `tiktok_automation`.

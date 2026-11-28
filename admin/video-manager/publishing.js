@@ -21,6 +21,9 @@ export function initPublishingPanel(auth) {
   let busy = false;
   let snapshot;
   let connections;
+  const testButton = document.getElementById("automation-test");
+  const testStatus = document.getElementById("automation-status");
+  const testResults = document.getElementById("automation-results");
 
   function render() {
     if (!snapshot) return;
@@ -131,6 +134,39 @@ export function initPublishingPanel(auth) {
     }
   }
 
+  testButton.addEventListener("click", async () => {
+    const admin = auth.currentUser;
+    if (!admin || testButton.disabled) return;
+    testButton.disabled = true;
+    testResults.replaceChildren();
+    testStatus.textContent = "Running the deployed scheduler as 21:45 UK time. This test only reads data.";
+    try {
+      const response = await fetchWithoutRedirect("/api/tiktok-automation-test", {
+        method: "POST", headers: { Authorization: "Bearer " + await admin.getIdToken() }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (auth.currentUser !== admin) return;
+      for (const stage of data.stages || []) {
+        const row = element("li");
+        const http = Number.isInteger(stage.httpStatus) ? " · HTTP " + stage.httpStatus : "";
+        const state = typeof stage.state === "string" && stage.state ?
+          stage.state[0].toUpperCase() + stage.state.slice(1) : "Unknown";
+        row.append(element("strong", stage.stage + " · " + state + http, "automation-result-label"),
+          element("span", stage.detail, "hint"));
+        testResults.append(row);
+      }
+      if (!response.ok && !data.stages?.length) {
+        throw new Error(data.error || "The scheduled test failed.");
+      }
+      const heading = data.stages?.some(stage => stage.state === "failed") ? "Scheduled test finished with errors." :
+        "Scheduled test finished.";
+      testStatus.textContent = heading + (data.runId ? " Run ID " + data.runId + "." : "");
+    } catch (error) {
+      if (auth.currentUser === admin) testStatus.textContent = error.message || "The scheduled test failed.";
+    } finally {
+      testButton.disabled = false;
+    }
+  });
   panel.querySelector("#publishing-accounts").addEventListener("click", () => void request(undefined, true));
   panel.querySelector("#publishing-refresh").addEventListener("click", () => void request({ action: "run" }));
   return {
@@ -142,6 +178,8 @@ export function initPublishingPanel(auth) {
       controls.replaceChildren();
       jobs.replaceChildren();
       status.textContent = "";
+      testStatus.textContent = "";
+      testResults.replaceChildren();
     }
   };
 }

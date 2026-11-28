@@ -1,9 +1,10 @@
 import { isAdmin } from "./catalog-index.js";
-import { isScheduler } from "./tiktok-check.js";
+import { isScheduler } from "../../lib/tiktok-scheduler-auth.js";
+import { traceFromRequest } from "../../lib/automation-observability.js";
 import { lookupTikTokMetadata } from "./tiktok-meta.js";
 import { detectionStateKey } from "../../lib/tiktok-detection.js";
 import { platforms, listPublishingAccounts, zernioClient } from "../../lib/zernio.js";
-import { processPublishing, publishingStatus, setPublishingPlatform } from "../../lib/tiktok-publishing.js";
+import { inspectPublishing, processPublishing, publishingStatus, setPublishingPlatform } from "../../lib/tiktok-publishing.js";
 
 function reply(status, data, headers = {}) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
@@ -15,17 +16,26 @@ export async function onRequest({ request, env }) {
   }
   const scheduled = request.method === "POST" && await isScheduler(request, env.TIKTOK_CHECK_SECRET);
   if (!scheduled && !(await isAdmin(request))) return reply(401, { error: "Admin sign-in required." });
+  const dryRun = request.headers.get("X-RepsCentral-Automation-Test") === "1";
+  if (dryRun && !scheduled) return reply(403, { error: "The scheduler must authorise this test." });
+  const trace = traceFromRequest(env, request);
   const bucket = env.CATALOG_INDEX_BUCKET;
   if (!bucket) return reply(503, { error: "Publishing storage is unavailable." });
   const detectionKey = detectionStateKey(request);
   const configured = Boolean(env.ZERNIO_API_KEY);
-  const call = configured ? zernioClient(env.ZERNIO_API_KEY) : null;
+  const call = configured ? zernioClient(env.ZERNIO_API_KEY, fetch, trace) : null;
 
   try {
+    if (dryRun) {
+      const sampleId = request.headers.get("X-RepsCentral-TikTok-Sample");
+      const detectedIds = (request.headers.get("X-RepsCentral-Detected-IDs") || "").split(",").slice(0, 9);
+      return reply(200, await inspectPublishing({ bucket, detectionKey, call, sampleId, trace, detectedIds }));
+    }
     if (request.method === "GET") {
       const data = await publishingStatus(bucket, detectionKey);
       if (configured && new URL(request.url).searchParams.has("accounts")) {
         data.connections = await listPublishingAccounts(call);
+        trace.event("zernio.accounts", { connected: data.connections.accounts.length, overLimit: data.connections.overLimit });
       }
       return reply(200, { ...data, configured });
     }
@@ -48,14 +58,14 @@ export async function onRequest({ request, env }) {
       return reply(400, { error: "Invalid TikTok post or destination." });
     }
     const result = await processPublishing({
-      bucket, detectionKey, call, lookupMetadata: lookupTikTokMetadata,
+      bucket, detectionKey, call, lookupMetadata: lookupTikTokMetadata, trace,
       retry: input.action === "retry" ? input : undefined
     });
     if (result.busy) return reply(409, { error: "A publishing check is already running." });
     if (result.error) return reply(409, result);
     return reply(200, scheduled ? result : { ...await publishingStatus(bucket, detectionKey), configured });
   } catch (error) {
-    console.error("TikTok publishing check:", error.message);
-    return reply(503, { error: error.message || "Zernio publishing could not be checked." });
+    trace.failure("zernio.publishing", error);
+    return reply(503, { error: trace.clean(error.message || "Zernio publishing could not be checked.") });
   }
 }
