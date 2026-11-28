@@ -474,6 +474,36 @@ function tiktokId(video) {
   return String(video.tiktokId || "") || (url ? new URL(url).pathname.match(/\/(?:video|photo)\/(\d+)\/?$/)?.[1] || "" : "");
 }
 
+async function checkTikTokNow() {
+  const admin = auth.currentUser;
+  const button = get("check-tiktok");
+  if (!admin || button.disabled) return;
+  button.disabled = true;
+  setStatus("check-tiktok-status", "Checking TikTok…");
+  try {
+    const response = await fetch("/api/tiktok-check", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + await admin.getIdToken() }
+    });
+    const result = await response.json().catch(() => ({}));
+    if (auth.currentUser !== admin) return;
+    if (result.error) throw new Error(result.error);
+    const messages = [];
+    if (result.seeded) messages.push("Existing TikTok uploads recorded.");
+    if (result.imported) messages.push(result.imported + " new post(s) awaiting confirmation.");
+    if (result.pending) messages.push(result.pending + " pending. Check again to retry.");
+    if (!result.feedAvailable) messages.push("TikTok’s public embed feed was unavailable.");
+    if (!response.ok && !messages.length) throw new Error("TikTok check could not finish.");
+    setStatus("check-tiktok-status", messages.join(" ") || "No new TikTok uploads found.", !response.ok);
+  } catch (error) {
+    if (auth.currentUser === admin) setStatus("check-tiktok-status", error.message || "TikTok check failed.", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+get("check-tiktok").addEventListener("click", () => void checkTikTokNow());
+
 async function invalidateVideoFeed() {
   try {
     const token = await auth.currentUser.getIdToken();

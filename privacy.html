@@ -60,9 +60,9 @@
         </section>
 
         <section>
-          <h2>TikTok videos and creator authorization</h2>
-          <p>The site operator connects the creator’s TikTok account to an IFTTT applet. When IFTTT detects a new upload, it sends the post’s public share URL to RepsCentral. RepsCentral uses that URL to fetch public metadata, such as the post ID, title, caption, cover image, and available creator information.</p>
-          <p>Imported posts are stored as drafts in Firestore until a site administrator reviews them. Published entries and their linked products may appear on RepsCentral and in the Cloudflare R2 feed cache. To stop future imports, the creator can turn off the IFTTT applet or disconnect TikTok in IFTTT. Public viewing is available without authorizing a TikTok account.</p>
+          <h2>TikTok videos and upload detection</h2>
+          <p>RepsCentral checks the creator’s public TikTok embed page for new post IDs and URLs. Cloudflare R2 stores detected IDs and links for imports that are still pending. RepsCentral uses the public post URL to fetch metadata such as the title, caption, cover image, and available creator information.</p>
+          <p>Imported posts are stored as drafts in Firestore until a site administrator reviews them. Published entries and their linked products may appear on RepsCentral and in the Cloudflare R2 feed cache. The site operator can stop scheduled imports by disabling the Cloudflare schedule. Public viewing is available without authorizing a TikTok account.</p>
           <p>When a video is opened, the site may request public metadata through TikTok or use TikWM to obtain available playback information for the post. Playback, images, or a fallback embedded player may connect your browser to TikTok or another media host. Those services receive the usual network information needed to respond. Opening TikTok itself is subject to TikTok’s policies.</p>
         </section>
 
@@ -83,7 +83,7 @@
 
         <section>
           <h2>Who processes information and where</h2>
-          <p>Cloudflare processes site requests, hosting, and storage. Google processes data through Firebase, reCAPTCHA, and Gemini as described above. IFTTT handles upload detection and forwards the share URL. TikTok and other media providers handle video metadata or playback. Third-party services can process data in countries other than yours. When transfer rules apply, the relevant safeguards depend on the service and transfer. Contact us for details about a specific request or provider.</p>
+          <p>Cloudflare processes site requests, hosting, and storage. Google processes data through Firebase, reCAPTCHA, and Gemini as described above. TikTok and other media providers handle video metadata or playback. Third-party services can process data in countries other than yours. When transfer rules apply, the relevant safeguards depend on the service and transfer. Contact us for details about a specific request or provider.</p>
           <p>See the <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare Privacy Policy</a>, <a href="https://firebase.google.com/support/privacy">Firebase privacy information</a>, <a href="https://policies.google.com/privacy">Google Privacy Policy</a>, <a href="https://www.tiktok.com/legal/page/eea/privacy-policy/en">TikTok Privacy Policy</a>, and <a href="https://ifttt.com/privacy">IFTTT Privacy Policy</a> for more information.</p>
         </section>
 
