@@ -30,6 +30,7 @@ function targetUrl(value) {
   return url;
 }
 
+// Cron and the private diagnostics endpoint invoke the same runner.
 export async function runAutomation(env, scheduledTime, diagnostic = false, runId) {
   const trace = automationTrace(env, runId);
   const started = Date.now();

@@ -1,6 +1,6 @@
 import { isAdmin } from "./catalog-index.js";
 import { fetchWithoutRedirect } from "../../lib/edge-fetch.js";
-import { automationTrace } from "../../lib/automation-observability.js";
+import { automationTrace, validRunId } from "../../lib/automation-observability.js";
 
 export async function onRequest({ request, env }) {
   const reply = (status, data) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -27,7 +27,7 @@ export async function onRequest({ request, env }) {
       return reply(503, { error: "The bound Worker did not return a diagnostic result. Confirm its deployment." });
     }
     return reply(response.status, {
-      mode: "diagnostic", runId: trace.clean(data.runId), ukTime: trace.clean(data.ukTime),
+      mode: "diagnostic", runId: validRunId(data.runId) ? data.runId : trace.runId, ukTime: trace.clean(data.ukTime),
       error: data.error ? trace.clean(data.error) : undefined,
       stages: data.stages.slice(0, 20).map(stage => ({
         stage: trace.clean(stage.stage), state: trace.clean(stage.state),
