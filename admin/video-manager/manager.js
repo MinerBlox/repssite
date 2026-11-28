@@ -290,7 +290,7 @@ function renderSelected() {
     const image = assetUrl(item?.imageUrl);
     return `<div class="selected-item-card" role="listitem" tabindex="0" data-selected-id="${escapeHtml(id)}" aria-label="${escapeHtml(name)}">
       <span aria-hidden="true">⠿</span>
-      ${item?.linkDead === true ? '<span aria-hidden="true">🪦</span>' : image ? '<img alt="" loading="lazy" src="' + escapeHtml(image) + '">' : ""}
+      ${item?.linkDead === true ? '<img alt="" src="/link-dead.svg">' : image ? '<img alt="" loading="lazy" src="' + escapeHtml(image) + '">' : ""}
       <span>${escapeHtml(name)}</span><button class="btn remove-item" type="button" data-unadd="${escapeHtml(id)}" aria-label="Unadd ${escapeHtml(name)}">×</button>
     </div>`;
   }).join("");
@@ -367,7 +367,7 @@ function removeSelectedItem(id) {
 }
 
 async function loadCatalogue(source = pickerSource) {
-  if (catalogues.has(source) || catalogueRequests.has(source)) return;
+  if (Date.now() - (catalogues.get(source)?.loadedAt || 0) < 60_000 || catalogueRequests.has(source)) return;
   catalogueErrors.delete(source);
   const pending = (async () => {
     const album = source === "video" ? "video" : "spreadsheet";
@@ -375,10 +375,11 @@ async function loadCatalogue(source = pickerSource) {
     if (!response.ok) throw new Error("Catalogue returned " + response.status);
     const records = (await response.json()).products;
     if (!Array.isArray(records)) throw new Error("Invalid catalogue");
-    const products = records.filter(item => item?.id && item.isActive !== false &&
-      String(item.category || "").trim().toLowerCase() !== "uncategorised");
+    const products = records.filter(item => item?.id && (source === "video" || (item.isActive !== false &&
+      String(item.category || "").trim().toLowerCase() !== "uncategorised")));
     products.sort((left, right) => (Number(left.sortOrder) || 0) - (Number(right.sortOrder) || 0));
     catalogues.set(source, {
+      loadedAt: Date.now(),
       products: products.map(item => ({ item, search: [item.name, item.brand, item.category, item.id, ...(Array.isArray(item.tags) ? item.tags : [])].join(" ").toLowerCase() })),
       byId: new Map(products.map(item => [String(item.id), item]))
     });
@@ -574,25 +575,68 @@ function bindCardReorder(container, selector, enabled, onMove) {
     const card = cardAt(event.target);
     if (!card) return;
     container.setPointerCapture(event.pointerId);
-    card.classList.add("dragging");
-    drag = { card, target: card, pointerId: event.pointerId };
+    const box = card.getBoundingClientRect();
+    drag = {
+      card, target: card, pointerId: event.pointerId, box,
+      startX: event.clientX, startY: event.clientY, preview: null
+    };
     event.preventDefault();
   });
-  container.addEventListener("pointermove", event => {
-    if (drag?.pointerId !== event.pointerId) return;
-    const row = cardAt(document.elementFromPoint(event.clientX, event.clientY));
+  function updateTarget(x, y) {
+    const row = cardAt(document.elementFromPoint(x, y));
     if (!row || row === drag.target) return;
     drag.target.classList.remove("drop-target");
     drag.target = row;
     row.classList.add("drop-target");
+  }
+  function scrollDrag() {
+    const y = drag.y;
+    const edge = Math.min(96, window.innerHeight / 4);
+    const distance = y < edge ? -Math.min(18, (edge - y) / 4) :
+      y > window.innerHeight - edge ? Math.min(18, (y - window.innerHeight + edge) / 4) : 0;
+    if (!distance) {
+      drag.scrollFrame = 0;
+      return;
+    }
+    const before = window.scrollY;
+    window.scrollBy(0, distance);
+    updateTarget(drag.x, y);
+    drag.scrollFrame = window.scrollY === before ? 0 : requestAnimationFrame(scrollDrag);
+  }
+  container.addEventListener("pointermove", event => {
+    if (drag?.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.preview) {
+      if (Math.hypot(deltaX, deltaY) < 5) return;
+      const preview = drag.card.cloneNode(true);
+      preview.classList.add("drag-preview");
+      preview.setAttribute("aria-hidden", "true");
+      preview.inert = true;
+      Object.assign(preview.style, {
+        left: drag.box.left + "px", top: drag.box.top + "px",
+        width: drag.box.width + "px", height: drag.box.height + "px"
+      });
+      for (const image of preview.querySelectorAll("img")) image.loading = "eager";
+      document.body.append(preview);
+      drag.card.classList.add("dragging");
+      drag.preview = preview;
+    }
+    drag.preview.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0) scale(1.035)`;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    updateTarget(drag.x, drag.y);
+    if (!drag.scrollFrame) drag.scrollFrame = requestAnimationFrame(scrollDrag);
   });
   function finish(event) {
     if (drag?.pointerId !== event.pointerId) return;
-    const { card, target } = drag;
+    const { card, target, preview, scrollFrame } = drag;
+    if (scrollFrame) cancelAnimationFrame(scrollFrame);
     drag = null;
+    preview?.remove();
     card.classList.remove("dragging");
     target.classList.remove("drop-target");
-    if (event.type !== "pointerup" || !enabled()) return;
+    if (!preview || event.type !== "pointerup" || !enabled() || !container.contains(card) || !container.contains(target)) return;
     const cards = [...container.querySelectorAll(selector)];
     move(card, cards.indexOf(target) - cards.indexOf(card));
   }

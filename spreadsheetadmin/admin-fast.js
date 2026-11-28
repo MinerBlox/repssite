@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { enableAppCheck } from "../firebase-app-check.js?v=2026-06-30-app-check-1";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, collection, doc, getDocFromServer, setDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, collection, doc, getDocFromServer, setDoc, writeBatch, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 const firebaseConfig = { apiKey: "AIzaSyDTTzoJlvr0mYxwx82cQ9JJn8rXrMEy7JA", authDomain: "reps-central.firebaseapp.com", projectId: "reps-central", storageBucket: "reps-central.firebasestorage.app", messagingSenderId: "812299387060", appId: "1:812299387060:web:1c93d1e7bf30b05653d7e1", measurementId: "G-8T7F9F1FZ9" };
 const defaultCategories = ["Shoes", "Hoodies", "Tees", "Shorts", "Sweats", "Jeans", "Jackets", "Puffer", "Sweaters", "Sets", "Jerseys", "Accessories", "Uncategorised"];
@@ -11,6 +11,8 @@ const ADMIN_UID = "3jC9pWkF5ZeHIDtd1LrPR1Ptvbz1";
 const spreadsheet = "liveproducts";
 const videoAlbum = "videoproducts";
 const albumNames = { [spreadsheet]: "Live Spreadsheet", [videoAlbum]: "Video Items" };
+const albumOptions = Object.keys(albumNames);
+const imageTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
 const BUFFER_ROWS = 1;
 const ESTIMATED_ROW_HEIGHT = 72;
 
@@ -120,9 +122,18 @@ function cardMarkup(item) {
     <div class="expanded-status"><div class="save-state ${draft?.dirty ? "" : "saved"}" data-save-state="${escapeHtml(item.id)}">${draft?.dirty ? "Unsaved" : "Saved"}</div></div>
     <div class="product-fields">
       ${productFields(values)}
+      <label class="field span-6">Replace image
+        <input type="file" data-edit-image accept="${imageTypes.join(",")}">
+        <span class="muted" data-edit-image-name>${escapeHtml(draft?.imageFile?.name)}</span>
+      </label>
       <div class="span-12 edit-actions">
-        <label class="field" data-update-scope hidden><span>Update</span><select aria-label="Update catalogue" data-scope>
-          <option value="selected">${albumNames[album]} only</option><option value="both">Both catalogues</option>
+        <label class="field"><span>Catalogue membership</span><select data-membership>
+          <option value="">Keep current catalogues</option>
+          ${albumOptions.map(source => `<option value="${source}" ${draft?.membership === source ? "selected" : ""}>${albumNames[source]} only</option>`).join("")}
+          <option value="both" ${draft?.membership === "both" ? "selected" : ""}>Both catalogues</option>
+        </select></label>
+        <label class="field"><span>Apply edits to</span><select data-scope>
+          <option value="${album}">${albumNames[album]} only</option>
         </select></label>
         <button class="btn primary" type="button" data-save>Save changes</button>
         <button class="btn danger" type="button" data-delete>Delete from ${albumNames[album]}</button>
@@ -215,29 +226,38 @@ function productDraft(card) {
   let draft = drafts.get(key);
   if (!draft) {
     const baseline = products.find(item => item.id === id);
-    draft = { baseline, values: baseline, scope: "selected" };
+    draft = { baseline, values: baseline, scope: album, membership: "" };
     drafts.set(key, draft);
   }
   return draft;
 }
 
+function renderEditScope(card, source, draft) {
+  const select = card.querySelector("[data-scope]");
+  const keep = card.querySelector("[data-membership]").options[0];
+  keep.textContent = draft.inBoth === true ? "Keep both catalogues" : "Keep current catalogues";
+  const options = draft.membership === "both" || (!draft.membership && draft.inBoth) ? albumOptions :
+    [draft.membership || source];
+  if (!options.includes(draft.scope) && !(options.length === 2 && draft.scope === "both")) {
+    draft.scope = options.includes(source) ? source : options[0];
+  }
+  select.replaceChildren(...options.map(value => new Option(albumNames[value] + " only", value)));
+  if (options.length === 2) select.add(new Option("Both catalogues", "both"));
+  select.value = draft.scope;
+}
+
 async function showEditScope(card) {
   const source = album;
-  const scope = card.querySelector("[data-update-scope]");
   const draft = productDraft(card);
+  renderEditScope(card, source, draft);
+  if (draft.inBoth !== undefined || draft.membership) return;
   try {
-    if (draft.inBoth === undefined) {
-      const url = catalogueUrl(otherAlbum(source)) + "&ids=" + encodeURIComponent(card.dataset.productId);
-      const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) return;
-      draft.inBoth = (await response.json()).products?.some(item => item.id === card.dataset.productId) === true;
-    }
-  } catch {
-    return;
-  }
-  if (!card.isConnected || source !== album || !draft.inBoth) return;
-  scope.hidden = false;
-  scope.querySelector("select").value = draft.scope;
+    const url = catalogueUrl(otherAlbum(source)) + "&ids=" + encodeURIComponent(card.dataset.productId) + "&ts=" + Date.now();
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) return;
+    draft.inBoth = (await response.json()).products?.some(item => item.id === card.dataset.productId) === true;
+    if (card.isConnected && source === album) renderEditScope(card, source, draft);
+  } catch {}
 }
 
 function catalogueUrl(source) {
@@ -279,7 +299,7 @@ async function syncCatalogueSafely(change) {
 
 function setWritePending(value) {
   writePending = value;
-  document.querySelectorAll("[data-save], [data-delete], [data-album], #view-tab, #add-tab, #retry-cache, #add-item-form button, #add-item-fields")
+  document.querySelectorAll("[data-save], [data-delete], [data-membership], [data-scope], [data-edit-image], [data-album], #view-tab, #add-tab, #retry-cache, #add-item-form button, #add-item-fields")
     .forEach(control => { control.disabled = value; });
 }
 
@@ -287,34 +307,91 @@ function changedFields(before, after) {
   return Object.fromEntries(Object.entries(after).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key])));
 }
 
+function catalogueEditPlan(source, membership, scope, originals, patch) {
+  const current = originals.get(source);
+  if (!current) throw new Error("This item was removed from " + albumNames[source] + ". Reload the catalogue.");
+  const destinations = membership === "both" ? albumOptions : membership ? [membership] : [...originals.keys()];
+  if (scope !== "both" && !destinations.includes(scope)) {
+    throw new Error("The selected catalogue no longer contains this item. Check its membership and try again.");
+  }
+  const changes = new Map();
+  for (const destination of albumOptions) {
+    const existing = originals.get(destination);
+    if (!destinations.includes(destination)) {
+      if (existing) changes.set(destination, { action: "delete" });
+      continue;
+    }
+    const edits = scope === "both" || scope === destination ? patch : {};
+    if (!existing) changes.set(destination, { action: "create", values: { ...current, ...edits } });
+    else if (Object.keys(edits).length) changes.set(destination, { action: "update", values: edits });
+  }
+  return changes;
+}
+
 async function saveProduct(card) {
   const id = card.dataset.productId;
   const source = album;
-  const existing = products.find(item => item.id === id);
-  const patch = changedFields(productDraft(card).baseline, productFromCard(card));
-  if (!Object.keys(patch).length) return productStatus(id, "No changes", "");
+  const draft = productDraft(card);
+  const { membership, scope, imageFile } = draft;
+  const patch = changedFields(draft.baseline, productFromCard(card));
+  if (!membership && !imageFile && !Object.keys(patch).length) return productStatus(id, "No changes", "");
   if (patch.name !== undefined && !patch.name.trim()) return productStatus(id, "Enter a name", "error");
   if (patch.price !== undefined && (!Number.isFinite(patch.price) || patch.price < 0)) return productStatus(id, "Invalid price", "error");
-  const both = !card.querySelector("[data-update-scope]").hidden && card.querySelector("[data-scope]").value === "both";
+  if (imageFile && !validImage(imageFile)) return productStatus(id, "Choose a supported image up to 10 MB.", "error");
 
   setWritePending(true);
-  productStatus(id, "Saving…", "saving");
+  productStatus(id, imageFile ? "Uploading image…" : "Saving…", "saving");
   try {
-    const batch = writeBatch(db);
-    const update = { ...patch, updatedAt: serverTimestamp() };
-    batch.update(productRef(source, id), update);
-    if (both) batch.update(productRef(otherAlbum(source), id), update);
-    await batch.commit();
-    Object.assign(existing, patch);
+    if (imageFile) {
+      draft.uploadedImageUrl ||= await uploadItemImage(imageFile);
+      patch.imageUrl = draft.uploadedImageUrl;
+    }
+    let updated;
+    if (!membership && scope === source) {
+      const batch = writeBatch(db);
+      batch.update(productRef(source, id), { ...patch, updatedAt: serverTimestamp() });
+      await batch.commit();
+      updated = new Map([[source, { action: "update", values: patch }]]);
+    } else {
+      updated = await runTransaction(db, async transaction => {
+        const entries = await Promise.all(albumOptions.map(async destination =>
+          [destination, await transaction.get(productRef(destination, id))]));
+        const originals = new Map(entries.filter(([, snapshot]) => snapshot.exists())
+          .map(([destination, snapshot]) => [destination, snapshot.data()]));
+        const changes = catalogueEditPlan(source, membership, scope, originals, patch);
+        for (const [destination, change] of changes) {
+          const ref = productRef(destination, id);
+          if (change.action === "delete") transaction.delete(ref);
+          else if (change.action === "create") transaction.set(ref, { ...change.values, updatedAt: serverTimestamp() });
+          else transaction.update(ref, { ...change.values, updatedAt: serverTimestamp() });
+        }
+        return changes;
+      });
+    }
+    if (!updated.size) {
+      productStatus(id, "No changes", "");
+      return;
+    }
+
+    const selected = updated.get(source);
     drafts.delete(source + "/" + id);
-    card.querySelector("[data-scope]").value = "selected";
-    const summary = card.querySelector(".product-title");
-    if (summary) summary.textContent = existing.name;
-    const quick = card.querySelector("[data-quick-category]");
-    if (quick) quick.value = existing.category;
-    productStatus(id, "Saved", "saved");
-    const message = await refreshCatalogues(both ? [source, otherAlbum(source)] : [source], id);
-    catalogueStatus.textContent = (both ? "Saved to both catalogues." : "Saved to " + albumNames[source] + ".") + message;
+    if (updated.has(otherAlbum(source))) drafts.delete(otherAlbum(source) + "/" + id);
+    if (selected?.action === "delete") {
+      products = products.filter(item => item.id !== id);
+      renderProducts();
+    } else {
+      const existing = products.find(item => item.id === id);
+      if (existing) Object.assign(existing, selected?.values);
+      if (existing && card.isConnected) {
+        const template = document.createElement("template");
+        template.innerHTML = cardMarkup(existing);
+        const replacement = template.content.firstElementChild;
+        card.replaceWith(replacement);
+        replacement.open = true;
+      }
+    }
+    const message = await refreshCatalogues([...updated.keys()], id);
+    catalogueStatus.textContent = "Catalogue changes saved." + message;
   } catch (error) {
     productStatus(id, "Save failed", "error");
     catalogueStatus.textContent = error.message;
@@ -491,7 +568,22 @@ productsList.addEventListener("input", event => {
 productsList.addEventListener("change", event => {
   const card = event.target.closest("[data-product-id]");
   if (!card) return;
-  if (event.target.matches("[data-scope]")) productDraft(card).scope = event.target.value;
+  if (event.target.matches("[data-scope], [data-membership], [data-edit-image]")) {
+    const draft = productDraft(card);
+    if (event.target.matches("[data-scope]")) draft.scope = event.target.value;
+    else if (event.target.matches("[data-membership]")) {
+      draft.membership = event.target.value;
+      renderEditScope(card, album, draft);
+      if (!draft.membership) void showEditScope(card);
+    } else {
+      draft.imageFile = event.target.files[0];
+      draft.uploadedImageUrl = "";
+      card.querySelector("[data-edit-image-name]").textContent = draft.imageFile?.name || "";
+    }
+    draft.dirty = true;
+    productStatus(card.dataset.productId, "Unsaved", "");
+    return;
+  }
   if (!event.target.matches("[data-quick-category]")) return;
   event.stopPropagation();
   card.querySelector('[data-field="category"]').value = event.target.value;
@@ -521,6 +613,10 @@ async function removeProduct(card) {
   } finally {
     setWritePending(false);
   }
+}
+
+function validImage(file) {
+  return imageTypes.includes(file.type) && file.size > 0 && file.size <= 10 * 1024 * 1024;
 }
 
 async function uploadItemImage(file) {
@@ -553,7 +649,7 @@ addForm.addEventListener("submit", async event => {
   data.agentUrl = data.agentUrl.trim();
   data.imageUrl = data.imageUrl.trim();
   const file = addImage.files[0];
-  if (file && (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+  if (file && !validImage(file)) {
     addStatus.textContent = "Choose a supported image up to 10 MB.";
     return;
   }

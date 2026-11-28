@@ -81,7 +81,9 @@
     .reorder-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
     .reorder-toggle input { width: 18px; height: 18px; }
     #saved-videos.is-reordering .video-tile, .selected-item-card { cursor: grab; touch-action: none; }
-    #saved-videos .dragging, .selected-item-card.dragging { opacity: .55; }
+    #saved-videos .dragging, .selected-item-card.dragging { opacity: .28; }
+    body .drag-preview { position: fixed; z-index: 1000; margin: 0; pointer-events: none; box-shadow: 0 10px 24px #0008; cursor: grabbing; }
+    body .drag-preview * { pointer-events: none; }
     #saved-videos .drop-target, .selected-item-card.drop-target { outline: 2px solid var(--blue); outline-offset: 2px; }
     .clone-items { margin: 12px 0; }
     .clone-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -231,6 +233,6 @@
       <p class="status" id="editor-status" role="status"></p>
     </form>
   </main>
-  <script type="module" src="./manager.js?v=link-dead"></script>
+  <script type="module" src="./manager.js?v=drag-preview"></script>
 </body>
 </html>

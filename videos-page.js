@@ -148,9 +148,8 @@ function loadRates() {
 }
 
 async function loadProducts(items) {
-  const requests = [];
-  for (const album of ["spreadsheet", "video"]) {
-    const ids = items.filter(item => (item.collection === "videoproducts") === (album === "video")).map(item => item.id);
+  async function loadAlbum(album, ids) {
+    const requests = [];
     for (let start = 0; start < ids.length; start += maxProducts) {
       const endpoint = new URL("/api/catalog", location.origin);
       endpoint.searchParams.set("album", album);
@@ -160,9 +159,25 @@ async function loadProducts(items) {
         .then(data => Array.isArray(data?.products) ? data.products : [])
         .catch(() => []));
     }
+    return (await Promise.all(requests)).flat();
   }
-  const products = (await Promise.all(requests)).flat();
-  return new Map(products.map(product => [String(product.id), product]));
+
+  const groups = {
+    spreadsheet: items.filter(item => item.collection !== "videoproducts").map(item => item.id),
+    video: items.filter(item => item.collection === "videoproducts").map(item => item.id)
+  };
+  const [spreadsheet, video] = await Promise.all([
+    loadAlbum("spreadsheet", groups.spreadsheet), loadAlbum("video", groups.video)
+  ]);
+  const products = new Map([...spreadsheet, ...video].map(product => [String(product.id), product]));
+
+  // An item can keep its ID when an admin moves it to the other catalogue.
+  const replacements = await Promise.all([
+    loadAlbum("spreadsheet", groups.video.filter(id => !products.has(id))),
+    loadAlbum("video", groups.spreadsheet.filter(id => !products.has(id)))
+  ]);
+  for (const product of replacements.flat()) products.set(String(product.id), product);
+  return products;
 }
 
 function productHref(value) {
@@ -189,8 +204,10 @@ function drawItems(items, session) {
     const thumbnail = assetUrl(product.imageUrl || item.imageUrl);
     if (linkDead) {
       picture.classList.add("details-item-gravestone");
-      picture.textContent = "🪦";
-      picture.setAttribute("aria-hidden", "true");
+      const icon = document.createElement("img");
+      icon.alt = "";
+      icon.src = "/link-dead.svg";
+      picture.append(icon);
     } else if (thumbnail) {
       const image = document.createElement("img");
       image.alt = "";
