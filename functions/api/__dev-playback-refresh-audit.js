@@ -1,4 +1,5 @@
 import { playbackCacheInput } from "../../lib/tiktok-playback-store.js";
+import { resolveTikTokMp4 } from "../../lib/tiktok-video-source.js";
 
 export async function onRequestGet({ request, env }) {
   if (new URL(request.url).hostname !== "dev.repscentral.pages.dev" || !env.CATALOG_INDEX_BUCKET) {
@@ -13,10 +14,12 @@ export async function onRequestGet({ request, env }) {
   const { videos } = feed ? await feed.json() : {};
   const now = Date.now();
   const posts = [];
+  const candidates = [];
   for (const video of Array.isArray(videos) ? videos : []) {
     if (video.isActive === false || video.mediaUrl) continue;
     const post = playbackCacheInput(video.id, video.tiktokUrl);
     if (!post || new URL(post.source).pathname.includes("/photo/")) continue;
+    if (candidates.length < 3) candidates.push({ id: video.id, source: post.source });
     const object = await bucket.get(post.key);
     const record = object ? await object.json() : null;
     const media = record?.source === post.source ? record.media : null;
@@ -24,5 +27,35 @@ export async function onRequestGet({ request, env }) {
     posts.push({ id: video.id, valid, lifetimeMinutes: valid ? Math.round((media.expiresAt - object.uploaded.getTime()) / 60000) : null,
       remainingMinutes: valid ? Math.round((media.expiresAt - now) / 60000) : null });
   }
-  return Response.json({ lastRun: saved.lastRun || null, coverage: posts }, { headers: { "Cache-Control": "no-store" } });
+  const mode = new URL(request.url).searchParams.get("probe");
+  const probes = [];
+  if (mode === "sample" || mode === "legacy") {
+    for (const post of candidates.slice(0, mode === "legacy" ? 1 : 3)) {
+      const start = Date.now();
+      const details = [];
+      const record = (stage, data = {}) => {
+        details.push({ stage, provider: data.provider, status: data.status, result: data.result, providerCode: data.providerCode,
+          reason: typeof data.reason === "string" ? data.reason.replace(/https?:\/\/\S+/gi, "[url]").replace(/[A-Za-z0-9_%=-]{24,}/g, "[redacted]").slice(0, 180) : undefined });
+      };
+      const trace = { event: record, failure: (stage, error) => record(stage, { status: error.status, reason: error.message }) };
+      try {
+        const result = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(20_000), trace, {
+          preferWatchWithoutApp: mode === "sample", playbackOnly: mode === "sample", diagnose: record,
+          async request(input, init) {
+            const host = new URL(input).hostname;
+            record("provider_attempt", { provider: host });
+            const result = await fetch(input, init);
+            record("provider_http", { provider: host, status: result.status });
+            return result;
+          }
+        });
+        probes.push({ id: post.id, provider: result.retrieval, status: result.status, bytes: result.bytes,
+          lifetimeMinutes: Math.round((result.media.expiresAt - Date.now()) / 60000), durationMs: Date.now() - start, details });
+      } catch (error) {
+        record("refresh_failed", { status: error.status, reason: error.message });
+        probes.push({ id: post.id, failed: true, durationMs: Date.now() - start, details });
+      }
+    }
+  }
+  return Response.json({ lastRun: saved.lastRun || null, coverage: posts, probes }, { headers: { "Cache-Control": "no-store" } });
 }
