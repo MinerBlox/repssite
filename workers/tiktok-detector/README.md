@@ -79,7 +79,9 @@ Turn off the old IFTTT applet after the new scheduler is working. Public TikTok 
 
 ## Cross-platform publishing through Zernio
 
-Add `ZERNIO_API_KEY` as an encrypted secret in both **Cloudflare Pages Preview** and **repscentral-tiktok-detector-dev** so both the Video Manager and the scheduler can use Zernio.
+Add `ZERNIO_API_KEY` as an encrypted runtime secret in both **Cloudflare Pages Preview** and **repscentral-tiktok-detector-dev** so both the Video Manager and the scheduler can use Zernio. In the Worker dashboard, use **Settings → Variables and Secrets → Add → Secret**. Workers Builds settings are for the build process. Wrangler keeps dashboard variables and encrypted secrets on deploy, and the dev scheduler build fails if the runtime Zernio secret is absent. Restore a missing key through the dashboard and run the Git build again.
+
+New submissions compare TikTok encodes, TikWM HD and standard links, WatchWithoutApp and the shared cache. Small MP4 range reads measure source dimensions, codec and bitrate when available. The selected original file is streamed to Zernio. The Worker logs `publishing.mp4_selected` with the selected provider, quality, file size and whether the probe budget was exhausted. The browser diagnostic exercises this selector without staging or publishing media.
 
 Connect one YouTube channel and one Instagram Creator or Business account in Zernio. The first two connected accounts include publishing and API access. The integration pauses submissions if its account list exceeds two connections. Do not connect TikTok in Zernio for this workflow.
 

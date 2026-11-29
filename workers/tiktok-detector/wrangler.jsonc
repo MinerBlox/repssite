@@ -2,6 +2,8 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "repscentral-tiktok-detector-dev",
   "main": "worker.js",
+  "keep_vars": true,
+  "secrets": { "required": ["ZERNIO_API_KEY"] },
   "compatibility_date": "2026-11-28",
   "workers_dev": false,
   "preview_urls": false,

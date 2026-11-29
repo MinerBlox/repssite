@@ -170,6 +170,26 @@ export async function fetchTikTokAvcSources(source, signal, request) {
   return result.addresses;
 }
 
+export async function fetchTikTokVideoVariants(source, signal, request) {
+  const result = await fetchHtmlMeta(source, (html, url) => {
+    const id = new URL(url).pathname.match(/\/video\/(\d+)\/?$/)?.[1];
+    const video = id ? readPostPayload(html, id)?.video : null;
+    if (!video) return { variants: [] };
+    const variant = (address, bitrate = 0) => ({
+      provider: "TikTok", urls: (Array.isArray(address?.UrlList) ? address.UrlList : [address]).filter(officialVideoKey),
+      hintWidth: Number(address?.Width) || 0, hintHeight: Number(address?.Height) || 0,
+      hintBitrate: Number(bitrate) || 0, duration: Number(video.duration) || 0
+    });
+    const encodes = Array.isArray(video.bitrateInfo) ? video.bitrateInfo : [];
+    return { variants: [
+      ...encodes.map(entry => variant(entry?.PlayAddr, entry?.Bitrate ?? entry?.BitRate)),
+      ...["PlayAddrStruct", "DownloadAddrStruct", "playAddrH264", "playAddrBytevc1", "playAddr", "downloadAddr"]
+        .map(key => variant(video[key]))
+    ].filter(entry => entry.urls.length) };
+  }, signal, request);
+  return result.variants;
+}
+
 export async function fetchTikTokAvcKeys(source) {
   return new Set((await fetchTikTokAvcSources(source)).map(officialVideoKey));
 }
