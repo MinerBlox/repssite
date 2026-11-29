@@ -126,7 +126,7 @@ async function fetchOEmbed(tiktokUrl, signal = AbortSignal.timeout(7000)) {
   };
 }
 
-async function fetchHtmlMeta(tiktokUrl, read = readHtmlMeta, signal = AbortSignal.timeout(7000)) {
+async function fetchHtmlMeta(tiktokUrl, read = readHtmlMeta, signal = AbortSignal.timeout(7000), request = fetch) {
   const options = {
     redirect: "manual",
     signal,
@@ -139,7 +139,7 @@ async function fetchHtmlMeta(tiktokUrl, read = readHtmlMeta, signal = AbortSigna
 
   let url = tiktokUrl;
   for (let redirects = 0; redirects <= 4; redirects += 1) {
-    const response = await fetch(url, options);
+    const response = await request(url, options);
     if (response.status >= 300 && response.status < 400) {
       const destination = response.headers.get("location");
       await response.body?.cancel().catch(() => {});
@@ -149,13 +149,15 @@ async function fetchHtmlMeta(tiktokUrl, read = readHtmlMeta, signal = AbortSigna
       url = nextUrl;
       continue;
     }
-    if (!response.ok) throw new Error("TikTok page returned " + response.status);
+    if (!response.ok) throw Object.assign(new Error("TikTok page returned " + response.status), {
+      status: response.status, retryAfter: response.headers.get("Retry-After")
+    });
     return { url, ...read(await response.text(), url) };
   }
   throw new Error("Too many TikTok redirects.");
 }
 
-export async function fetchTikTokAvcSources(source, signal) {
+export async function fetchTikTokAvcSources(source, signal, request) {
   const result = await fetchHtmlMeta(source, (html, url) => {
     const id = new URL(url).pathname.match(/\/video\/(\d+)\/?$/)?.[1];
     const video = id ? readPostPayload(html, id)?.video : null;
@@ -164,7 +166,7 @@ export async function fetchTikTokAvcSources(source, signal) {
       /^(h264|avc1?)$/i.test(item?.CodecType || "") && Array.isArray(item?.PlayAddr?.UrlList)
         ? item.PlayAddr.UrlList : []);
     return { addresses: [...new Set(addresses.filter(address => officialVideoKey(address)))] };
-  }, signal);
+  }, signal, request);
   return result.addresses;
 }
 
