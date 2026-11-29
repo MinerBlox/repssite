@@ -39,8 +39,9 @@ export async function onRequestGet({ request, env }) {
       };
       const trace = { event: record, failure: (stage, error) => record(stage, { status: error.status, reason: error.message }) };
       try {
-        const result = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(20_000), trace, {
-          preferWatchWithoutApp: mode === "sample", playbackOnly: mode === "sample", diagnose: record,
+        const result = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(mode === "sample" ? 24_000 : 20_000), trace, {
+          preferWatchWithoutApp: mode === "sample", watchTimeoutMs: mode === "sample" ? 14_000 : 6_500,
+          playbackOnly: mode === "sample", diagnose: record,
           async request(input, init) {
             const host = new URL(input).hostname;
             record("provider_attempt", { provider: host });

@@ -182,13 +182,19 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
         const detail = logAttempt(post.id, current?.expiresAt, audit);
         const cooldownTrace = providerTrace(cooldowns, at);
         const trace = {
-          event: cooldownTrace.event,
+          event(stage, data) {
+            cooldownTrace.event(stage, data);
+            if (stage === "tiktok.mp4.provider_result" && Number.isInteger(data.providerCode) && data.providerCode !== 0) {
+              detail("provider_rejected", { provider: "TikWM", status: 200, reason: "TikWM reported result code " + data.providerCode + "." });
+            }
+          },
           failure(stage, error) {
             cooldownTrace.failure(stage, error);
             detail("provider_failure", { provider: stage.replace("tiktok.mp4.", ""), status: error.status, reason: error.message });
           }
         };
-        const { media, retrieval } = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(17_000), trace, {
+        const remaining = Math.max(1, runTimeLimit - (now() - started));
+        const { media, retrieval } = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(Math.min(24_000, remaining)), trace, {
           request: async (input, init) => {
             if (stats.providerRequests >= maxProviderRequests) throw new Error("Refresh request budget exhausted.");
             stats.providerRequests++;
@@ -206,6 +212,7 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
           },
           providerAvailable,
           preferWatchWithoutApp: true,
+          watchTimeoutMs: 14_000,
           playbackOnly: true,
           diagnose: detail,
           acceptCandidate(candidate, provider) {
