@@ -160,10 +160,27 @@ export function createNativePlayer(url, title, onError, onEnded) {
   timeline.value = "0";
   timeline.disabled = true;
   timeline.setAttribute("aria-label", "Seek video");
-  function showPosition() {
-    timeline.value = String(video.currentTime);
+  let progressFrame = null;
+  function drawProgress() {
     const percent = video.duration > 0 ? Math.min(100, video.currentTime / video.duration * 100) : 0;
     timeline.style.setProperty("--progress", percent + "%");
+  }
+  function animateProgress() {
+    progressFrame = null;
+    if (!element.isConnected || video.paused || video.ended) return;
+    drawProgress();
+    progressFrame = requestAnimationFrame(animateProgress);
+  }
+  function startProgress() {
+    if (progressFrame === null) progressFrame = requestAnimationFrame(animateProgress);
+  }
+  function stopProgress() {
+    if (progressFrame !== null) cancelAnimationFrame(progressFrame);
+    progressFrame = null;
+  }
+  function showPosition() {
+    timeline.value = String(video.currentTime);
+    drawProgress();
     timeline.setAttribute("aria-valuetext", formatTime(video.currentTime) + " / " + formatTime(video.duration));
   }
   function showDuration() {
@@ -178,6 +195,8 @@ export function createNativePlayer(url, title, onError, onEnded) {
   }
   for (const event of ["loadedmetadata", "durationchange"]) video.addEventListener(event, showDuration);
   for (const event of ["play", "pause", "ended"]) video.addEventListener(event, showPlayback);
+  video.addEventListener("playing", startProgress);
+  for (const event of ["pause", "ended", "waiting"]) video.addEventListener(event, stopProgress);
   video.addEventListener("timeupdate", showPosition);
   video.addEventListener("click", togglePlayback);
   timeline.addEventListener("input", () => { video.currentTime = Number(timeline.value); });
@@ -188,7 +207,20 @@ export function createNativePlayer(url, title, onError, onEnded) {
     video.currentTime = Math.min(video.duration, Math.max(0, video.currentTime + offset));
   });
   element.append(video, timeline, playback, volumeControl);
-  return { element, start() { playback.focus(); start(); } };
+  return {
+    element,
+    start({ focus = true } = {}) {
+      if (focus) playback.focus({ preventScroll: true });
+      start();
+    },
+    destroy() {
+      failed = true;
+      stopProgress();
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+  };
 }
 
 const primedImages = new Map();
@@ -273,7 +305,11 @@ export function createSlideshow(images, title, onError, audioUrl = "") {
   }
   return {
     element,
-    start() { show(0); element.focus(); playAudio(); },
+    start({ focus = true } = {}) {
+      show(0);
+      if (focus) element.focus({ preventScroll: true });
+      playAudio();
+    },
     destroy() {
       if (!audio) return;
       audio.pause();

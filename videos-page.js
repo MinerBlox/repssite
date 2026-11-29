@@ -1,13 +1,16 @@
 import "/site-analytics.js?v=2026-07-07-videos-firestore";
 import { assetUrl, fetchVideoMetadata, gridMessage, linkedItems, renderVideoGrid, sortVideos, tiktokUrl } from "/video-grid.js?v=slides-audio";
 
-import { createNativePlayer, createSlideshow, createTikTokPlayer, preloadSlideshow } from "/native-video-player.js?v=volume-preference";
+import { createNativePlayer, createSlideshow, createTikTokPlayer, preloadSlideshow } from "/native-video-player.js?v=smooth-progress";
 import { forgetTikTokMedia, lookupSharedTikTokMedia, lookupTikTokMedia, mediaCacheKey, readSharedTikTokMedia, readTikTokMedia } from "/tiktok-playback-cache.js?v=slides-audio";
 
 const get = id => document.getElementById(id);
 const grid = get("video-grid");
 const dialog = get("video-details");
 const priceHelp = get("price-help");
+const mobileVideo = matchMedia("(max-width: 700px)");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let pageScrollBeforeVideo = null;
 const player = get("details-player");
 const poster = get("details-poster");
 const play = get("details-play");
@@ -54,7 +57,6 @@ function stopPlayback() {
   if (detail) detail.resolution = null;
   loader.hidden = true;
   activePlayer?.destroy?.();
-  activePlayer?.element.querySelector("video")?.pause();
   activePlayer?.element.remove();
   activePlayer = null;
   poster.hidden = false;
@@ -355,27 +357,19 @@ async function startPlayback(allowCached = true) {
   const title = get("details-title").textContent;
   const finish = () => {
     if (detail !== session || !dialog.open) return;
+    const restoreFocus = !mobileVideo.matches || player.contains(document.activeElement);
     session.ended = true;
     stopPlayback();
     setPlayerAvailability();
-    if (window.matchMedia("(max-width: 700px)").matches) {
-      // Do not pull the modal away from the items when playback ends or fails.
-      play.focus({ preventScroll: true });
-    } else {
-      play.focus();
-    }
+    if (restoreFocus) play.focus({ preventScroll: mobileVideo.matches });
   };
   const fail = () => {
     if (detail !== session || !dialog.open) return;
+    const restoreFocus = !mobileVideo.matches || player.contains(document.activeElement);
     stopPlayback();
     setPlayerAvailability();
     setPlayerMessage(session.url ? "Playback is unavailable here. Use Watch on TikTok." : "This video file could not load.");
-    if (window.matchMedia("(max-width: 700px)").matches) {
-      // Do not pull the modal away from the items when playback ends or fails.
-      play.focus({ preventScroll: true });
-    } else {
-      play.focus();
-    }
+    if (restoreFocus) play.focus({ preventScroll: mobileVideo.matches });
   };
 
   function handleMediaError() {
@@ -397,7 +391,7 @@ async function startPlayback(allowCached = true) {
     session.ended = false;
     poster.hidden = true;
     player.append(current.element);
-    current.start();
+    current.start({ focus: !mobileVideo.matches });
   }
 
   const videoUrl = session.mediaUrl || media?.videoUrl;
@@ -481,7 +475,11 @@ function openVideo(video, initialCover = "") {
   if (dialog.open && detail?.id === video.id) return;
   if (priceHelp.open) priceHelp.close();
   renderDetails(video, initialCover);
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    pageScrollBeforeVideo ??= window.scrollY;
+    document.body.style.setProperty("--video-page-offset", -pageScrollBeforeVideo + "px");
+    dialog.showModal();
+  }
   dialog.scrollTop = 0;
   void startPlayback();
 }
@@ -529,16 +527,26 @@ for (const modal of [dialog, priceHelp]) {
 }
 
 get("price-help-trigger").addEventListener("click", () => priceHelp.showModal());
+get("details-items-jump").addEventListener("click", () => {
+  const top = dialog.scrollTop + get("details-items-title").getBoundingClientRect().top
+    - dialog.getBoundingClientRect().top - 52;
+  dialog.scrollTo({ top, behavior: reducedMotion.matches ? "instant" : "smooth" });
+});
 
 dialog.addEventListener("close", () => {
   if (dialog.open) return;
   if (priceHelp.open) priceHelp.close();
+  if (pageScrollBeforeVideo !== null) {
+    document.body.style.removeProperty("--video-page-offset");
+    window.scrollTo({ top: pageScrollBeforeVideo, behavior: "instant" });
+    pageScrollBeforeVideo = null;
+  }
   const closedId = detail?.id;
   if (closedId && linkedVideoId() === closedId) updateVideoUrl(null);
   stopPlayback();
   detail = null;
   const previous = [...grid.querySelectorAll("[data-video-id]")].find(button => button.dataset.videoId === closedId);
-  previous?.focus();
+  previous?.focus({ preventScroll: true });
 });
 
 let feedRequest;
