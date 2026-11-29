@@ -7,6 +7,7 @@ import { forgetTikTokMedia, lookupSharedTikTokMedia, lookupTikTokMedia, mediaCac
 const get = id => document.getElementById(id);
 const grid = get("video-grid");
 const dialog = get("video-details");
+const priceHelp = get("price-help");
 const player = get("details-player");
 const poster = get("details-poster");
 const play = get("details-play");
@@ -478,6 +479,7 @@ function updateVideoUrl(id, push = false) {
 
 function openVideo(video, initialCover = "") {
   if (dialog.open && detail?.id === video.id) return;
+  if (priceHelp.open) priceHelp.close();
   renderDetails(video, initialCover);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -505,25 +507,32 @@ grid.addEventListener("click", event => {
   openVideo(video, tile.querySelector("img")?.currentSrc);
 });
 
-function isBackdrop(event) {
-  if (event.target !== dialog) return false;
-  const frame = dialog.getBoundingClientRect();
+function isBackdrop(event, modal) {
+  if (event.target !== modal) return false;
+  const frame = modal.getBoundingClientRect();
   return event.clientX < frame.left || event.clientX > frame.right
     || event.clientY < frame.top || event.clientY > frame.bottom;
 }
 
-let pointerStartedOutside = false;
-dialog.addEventListener("pointerdown", event => {
-  pointerStartedOutside = isBackdrop(event);
-});
-dialog.addEventListener("click", event => {
-  if (pointerStartedOutside && isBackdrop(event)) dialog.close();
-  pointerStartedOutside = false;
-});
+for (const modal of [dialog, priceHelp]) {
+  let pointerStartedOutside = false;
+  modal.addEventListener("pointerdown", event => {
+    pointerStartedOutside = isBackdrop(event, modal);
+  });
+  modal.addEventListener("click", event => {
+    if (pointerStartedOutside && isBackdrop(event, modal)) modal.close();
+    pointerStartedOutside = false;
+  });
+  modal.addEventListener("close", () => {
+    pointerStartedOutside = false;
+  });
+}
+
+get("price-help-trigger").addEventListener("click", () => priceHelp.showModal());
 
 dialog.addEventListener("close", () => {
-  pointerStartedOutside = false;
   if (dialog.open) return;
+  if (priceHelp.open) priceHelp.close();
   const closedId = detail?.id;
   if (closedId && linkedVideoId() === closedId) updateVideoUrl(null);
   stopPlayback();

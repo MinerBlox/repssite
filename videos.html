@@ -207,7 +207,31 @@
     .details-caption { margin-top: 9px; color: var(--muted); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
     .details-watch { display: inline-block; margin-top: 11px; color: var(--blue); font-size: 13px; font-weight: 700; }
     .details-items-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
-    .details-items-section h3 { margin-bottom: 12px; font-size: 15px; }
+    .details-items-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 12px; }
+    .details-items-section h3 { font-size: 15px; }
+    .price-help-trigger { color: var(--blue); font-size: 13px; font-weight: 600; text-align: start; }
+    body.light .price-help-trigger { color: #0967ba; }
+    .price-help-trigger:hover, .price-help-trigger:focus-visible { text-decoration: underline; }
+    .price-help {
+      width: min(540px, calc(100% - 28px));
+      max-height: calc(100dvh - 28px);
+      margin: auto;
+      padding: clamp(16px, 4vw, 24px);
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .price-help::backdrop { background: rgba(4, 6, 10, .68); }
+    .price-help-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .price-help-header h2 { font-size: clamp(17px, 4.5vw, 21px); line-height: 1.3; }
+    .price-help-close { flex: 0 0 36px; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); color: var(--text); font-size: 22px; line-height: 1; }
+    .price-help ol { display: grid; gap: 8px; margin: 10px 0 14px; padding-inline-start: 1.5em; }
+    .price-help a { color: var(--blue); text-decoration: underline; }
+    body.light .price-help a { color: #0967ba; }
     .details-items { display: grid; gap: 8px; list-style: none; }
     .details-item { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); }
     .details-item-image { width: 50px; height: 50px; overflow: hidden; border-radius: 8px; background: var(--surface); }
@@ -240,6 +264,7 @@
       .details-info-toggle svg { width: 15px; height: 15px; }
       .details-info-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
       .details-items-section { margin-top: 0; padding-top: 0; border-top: 0; }
+      .details-items-heading { justify-content: center; }
       .details-items-section h3 { font: 800 19px / 1.2 'Syne', sans-serif; letter-spacing: -.3px; text-align: center; }
       .details-items-title-desktop { display: none; }
       .details-items-title-mobile { display: inline-flex; align-items: center; gap: 11px; }
@@ -333,13 +358,30 @@
             </div>
             </div>
             <section class="details-items-section" aria-labelledby="details-items-title">
-              <h3 id="details-items-title"><span class="details-items-title-desktop">Items in this video</span><span class="details-items-title-mobile">VIDEO ITEMS</span></h3>
+              <div class="details-items-heading">
+                <h3 id="details-items-title"><span class="details-items-title-desktop">Items in this video</span><span class="details-items-title-mobile">VIDEO ITEMS</span></h3>
+                <button type="button" class="price-help-trigger" id="price-help-trigger" aria-haspopup="dialog" aria-controls="price-help">- why are some not the same price?</button>
+              </div>
               <p class="details-empty" id="details-empty" hidden>No items have been linked yet.</p>
               <ul class="details-items" id="details-items"></ul>
             </section>
             <button class="details-info-toggle" id="details-info-toggle" type="button" aria-expanded="false" aria-controls="details-info"><span>Show video details</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
           </section>
         </div>
+      </dialog>
+      <dialog class="price-help" id="price-help" aria-labelledby="price-help-title">
+        <form class="price-help-header" method="dialog">
+          <h2 id="price-help-title">Why are some items not the same price as in the video?</h2>
+          <button type="submit" class="price-help-close" aria-label="Close price explanation" autofocus>×</button>
+        </form>
+        <p>It's probably for a few reasons:</p>
+        <ol>
+          <li>All my prices are in £ (GBP), but I put $ for universality. For example, £100 is worth about $130 so the prices may seem higher if you're looking at the dollar price.</li>
+          <li>Some items' original links may no longer be available. In this case, I try and find an alternative link which is sometimes a bit more expensive than the original whilst trying to keep the same, if not better, quality to the one in the video.</li>
+          <li>Some sellers change their prices due to demand, if something's really popular, they might raise the price because they know people will still buy it.</li>
+          <li>I don't have time to manually check every single item's price. A lot of the prices in videos are my best guess at what it was from memory.</li>
+        </ol>
+        <p>If you have any other questions, please feel free to ask in the <a href="https://discord.gg/3zzVWQcN36" target="_blank" rel="noopener noreferrer">discord</a>.</p>
       </dialog>
     </main>
     <footer><div class="footer-box"><span>© 2026 repscentral. All rights reserved.</span><span>Videos powered by TikTok links and linked spreadsheet items.</span> <span class="site-legal-links"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></span></div></footer>
@@ -376,6 +418,6 @@
     });
   </script>
 
-  <script type="module" src="/videos-page.js?v=gravestone-icon"></script>
+  <script type="module" src="/videos-page.js?v=price-help"></script>
 </body>
 </html>
