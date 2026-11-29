@@ -7,7 +7,8 @@ const interval = 5 * minute;
 const stateKey = "private/tiktok-playback-refresher/v1.json";
 const leaseTime = 3 * minute;
 const maxChecks = 50;
-const maxLookups = 3;
+const maxLookups = 10;
+const runTimeLimit = 100_000;
 const maxProviderRequests = 24;
 
 function conditions(etag) {
@@ -28,10 +29,43 @@ function nextRetry(failures, currentExpiry, now) {
   return currentExpiry > now ? Math.min(now + delay, currentExpiry) : now + delay;
 }
 
-function isImprovement(candidate, current, now) {
-  return Number.isFinite(candidate.expiresAt) && candidate.expiresAt > now && (!current ||
-    (candidate.expiresAt > current.expiresAt &&
-      (candidate.videoUrl !== current.videoUrl || current.expiresAt <= now)));
+function replacementRejection(candidate, current, now) {
+  if (!Number.isFinite(candidate.expiresAt) || candidate.expiresAt <= now) return "Replacement is expired or has no valid expiry.";
+  if (!current) return "";
+  if (candidate.expiresAt <= current.expiresAt) return "Replacement expires no later than the cached URL.";
+  if (current.expiresAt > now && candidate.videoUrl === current.videoUrl) return "Provider returned the same still-current URL.";
+  return "";
+}
+
+function cleanReason(value) {
+  return String(value || "")
+    .replace(/https?:\/\/[^\s)]+/gi, "[url]")
+    .replace(/\b(?:bearer|basic)\s+[^\s,;]+/gi, "[redacted]")
+    .replace(/\b(?:authorization|password|api[_ -]?key|token|secret|signature|cookie)\s*[:=]\s*[^\s,;]+/gi, "[redacted]")
+    .replace(/[A-Za-z0-9_%=-]{28,}(?:\.[A-Za-z0-9_%=-]+)*/g, "[redacted]")
+    .replace(/[\x00-\x1f\x7f]/g, " ").slice(0, 240);
+}
+
+function providerFor(input) {
+  const host = new URL(input).hostname;
+  if (host === "www.watchwithoutapp.com") return "WatchWithoutApp";
+  if (host === "www.tikwm.com") return "TikWM";
+  if (host === "www.tiktok.com") return "TikTok";
+  return "TikTok CDN";
+}
+
+function auditDate(value) {
+  return Number.isFinite(value) && value > 0 && value < 8.64e15 ? new Date(value).toISOString() : null;
+}
+
+function logAttempt(videoId, currentExpiry, audit) {
+  return (stage, detail) => {
+    const entry = { videoId, stage, provider: detail.provider, status: detail.status,
+      result: detail.result, reason: detail.reason ? cleanReason(detail.reason) : undefined,
+      currentExpiresAt: auditDate(currentExpiry), replacementExpiresAt: auditDate(detail.replacementExpiresAt) };
+    console.info("tiktok_playback_refresh_detail", entry);
+    if (audit.length < 45) audit.push(entry);
+  };
 }
 
 function rateLimitUntil(retryAfter, now) {
@@ -82,17 +116,15 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
 
   const entries = Object.assign(Object.create(null), state.entries);
   const cooldowns = state.cooldowns || {};
-  const lease = await bucket.put(stateKey, JSON.stringify({ entries, cooldowns, leaseUntil: started + leaseTime }), {
+  const lease = await bucket.put(stateKey, JSON.stringify({ entries, cooldowns, lastRun: state.lastRun, leaseUntil: started + leaseTime }), {
     onlyIf: conditions(saved?.httpEtag)
   });
   if (!lease) return { busy: true };
 
   const stats = { published: 0, checked: 0, refreshed: 0, deferred: 0, failed: 0, providerRequests: 0 };
-  const boundedRequest = (input, init) => {
-    if (stats.providerRequests >= maxProviderRequests) throw new Error("Refresh request budget exhausted.");
-    stats.providerRequests++;
-    return request(input, init);
-  };
+  const audit = [];
+  const refreshedLifetimes = [];
+  let nextLookupAt = 0;
 
   try {
     // The same function serves /api/videos-feed. Calling it here reuses its R2 snapshot
@@ -138,21 +170,58 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
 
         const providerAvailable = provider => !(cooldowns[provider] > now());
         if (lookups >= maxLookups || stats.providerRequests >= maxProviderRequests ||
+            now() - started >= runTimeLimit ||
             !["tikwm", "tiktok", "watchwithoutapp"].some(providerAvailable)) {
           stats.deferred++;
           continue;
         }
         lookups++;
-        const { media } = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(20_000),
-          providerTrace(cooldowns, at), {
-            request: boundedRequest,
-            providerAvailable,
-            acceptCandidate: candidate => isImprovement(candidate, current, now())
-          });
+        const delay = nextLookupAt - now();
+        if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+        nextLookupAt = now() + 1_100;
+        const detail = logAttempt(post.id, current?.expiresAt, audit);
+        const cooldownTrace = providerTrace(cooldowns, at);
+        const trace = {
+          event: cooldownTrace.event,
+          failure(stage, error) {
+            cooldownTrace.failure(stage, error);
+            detail("provider_failure", { provider: stage.replace("tiktok.mp4.", ""), status: error.status, reason: error.message });
+          }
+        };
+        const { media, retrieval } = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(17_000), trace, {
+          request: async (input, init) => {
+            if (stats.providerRequests >= maxProviderRequests) throw new Error("Refresh request budget exhausted.");
+            stats.providerRequests++;
+            const provider = providerFor(input);
+            detail("provider_attempt", { provider });
+            try {
+              const response = await request(input, init);
+              detail("provider_http", { provider, status: response.status,
+                reason: response.ok ? undefined : "HTTP " + response.status + (response.statusText ? " " + response.statusText : "") });
+              return response;
+            } catch (error) {
+              detail("provider_failure", { provider, status: error.status, reason: error.message });
+              throw error;
+            }
+          },
+          providerAvailable,
+          preferWatchWithoutApp: true,
+          playbackOnly: true,
+          diagnose: detail,
+          acceptCandidate(candidate, provider) {
+            const reason = replacementRejection(candidate, current, now());
+            detail(reason ? "candidate_rejected" : "candidate_received", {
+              provider, replacementExpiresAt: candidate.expiresAt, reason
+            });
+            return !reason;
+          }
+        });
 
         const refreshedAt = now();
-        if (!isImprovement(media, current, refreshedAt)) {
-          throw new Error("A fresher playback URL was unavailable.");
+        const rejection = replacementRejection(media, current, refreshedAt);
+        if (rejection) {
+          detail("candidate_rejected", { provider: retrieval, replacementExpiresAt: media.expiresAt, reason: rejection });
+          throw new Error(rejection);
         }
         const replaced = await bucket.put(post.key, JSON.stringify({ source: post.source, media }), {
           onlyIf: conditions(object?.httpEtag),
@@ -160,11 +229,16 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
         });
         if (!replaced) {
           // A visitor saved a link in the meantime. Reconsider that record next tick.
+          detail("candidate_rejected", { provider: retrieval, replacementExpiresAt: media.expiresAt,
+            reason: "The cache was updated concurrently." });
           schedule(refreshedAt);
           continue;
         }
         stats.refreshed++;
-        schedule(nextRefresh(media.expiresAt, replaced.uploaded.getTime()));
+        const cachedAt = replaced.uploaded.getTime();
+        refreshedLifetimes.push(media.expiresAt - cachedAt);
+        detail("cache_updated", { provider: retrieval, replacementExpiresAt: media.expiresAt });
+        schedule(nextRefresh(media.expiresAt, cachedAt));
       } catch (error) {
         if (error.slideshow) {
           schedule(now() + 24 * 60 * minute);
@@ -173,13 +247,18 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
         stats.failed++;
         failures++;
         schedule(nextRetry(failures, current?.expiresAt, now()), failures);
-        console.warn("tiktok_playback_refresh_retry", { videoId: post.id, failures, status: error.status });
+        const detail = { videoId: post.id, stage: "refresh_failed", failures, status: error.status,
+          reason: cleanReason(error.message), currentExpiresAt: auditDate(current?.expiresAt) };
+        console.warn("tiktok_playback_refresh_retry", detail);
+        if (audit.length < 45) audit.push(detail);
       }
     }
     stats.deferred += Math.max(0, due.length - maxChecks);
     return stats;
   } finally {
-    const released = await bucket.put(stateKey, JSON.stringify({ entries, cooldowns }), { onlyIf: conditions(lease.httpEtag) });
+    const released = await bucket.put(stateKey, JSON.stringify({ entries, cooldowns,
+      lastRun: { at: started, durationMs: now() - started, stats, refreshedLifetimes, audit }
+    }), { onlyIf: conditions(lease.httpEtag) });
     if (!released) console.warn("tiktok_playback_refresh_lease_changed");
   }
 }
