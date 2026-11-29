@@ -29,8 +29,10 @@ export async function onRequestGet({ request, env }) {
   }
   const mode = new URL(request.url).searchParams.get("probe");
   const probes = [];
-  if (mode === "sample" || mode === "legacy") {
-    for (const post of candidates.slice(0, mode === "legacy" ? 1 : 3)) {
+  if (mode === "sample" || mode === "legacy" || mode === "latest") {
+    for (const post of mode === "latest" ?
+      [{ id: "tiktok-7713335593220066582", source: "https://www.tiktok.com/@repsscentral_/video/7713335593220066582" }] :
+      candidates.slice(0, 1)) {
       const start = Date.now();
       const details = [];
       const record = (stage, data = {}) => {
@@ -39,9 +41,10 @@ export async function onRequestGet({ request, env }) {
       };
       const trace = { event: record, failure: (stage, error) => record(stage, { status: error.status, reason: error.message }) };
       try {
-        const result = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(mode === "sample" ? 24_000 : 20_000), trace, {
-          preferWatchWithoutApp: mode === "sample", watchTimeoutMs: mode === "sample" ? 14_000 : 6_500,
-          playbackOnly: mode === "sample", diagnose: record,
+        const result = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(mode !== "legacy" ? 34_000 : 20_000), trace, {
+          preferWatchWithoutApp: mode !== "legacy", watchTimeoutMs: mode !== "legacy" ? 14_000 : 6_500,
+          tikwmTimeoutMs: mode !== "legacy" ? 16_000 : 4_000,
+          playbackOnly: mode !== "legacy", diagnose: record,
           async request(input, init) {
             const host = new URL(input).hostname;
             record("provider_attempt", { provider: host });

@@ -8,7 +8,7 @@ const stateKey = "private/tiktok-playback-refresher/v1.json";
 const leaseTime = 3 * minute;
 const maxChecks = 50;
 const maxLookups = 10;
-const runTimeLimit = 100_000;
+const runTimeLimit = 130_000;
 const maxProviderRequests = 24;
 
 function conditions(etag) {
@@ -194,7 +194,7 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
           }
         };
         const remaining = Math.max(1, runTimeLimit - (now() - started));
-        const { media, retrieval } = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(Math.min(24_000, remaining)), trace, {
+        const { media, retrieval } = await resolveTikTokMp4(null, post.source, AbortSignal.timeout(Math.min(34_000, remaining)), trace, {
           request: async (input, init) => {
             if (stats.providerRequests >= maxProviderRequests) throw new Error("Refresh request budget exhausted.");
             stats.providerRequests++;
@@ -213,6 +213,7 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
           providerAvailable,
           preferWatchWithoutApp: true,
           watchTimeoutMs: 14_000,
+          tikwmTimeoutMs: 16_000,
           playbackOnly: true,
           diagnose: detail,
           acceptCandidate(candidate, provider) {
