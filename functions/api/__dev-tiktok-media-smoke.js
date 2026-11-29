@@ -1,22 +1,16 @@
-import { resolveTikTokMp4 } from "../../lib/tiktok-video-source.js";
-
-const posts = { latest: "7713335593220066582", previous: "7712964485253778710", published: "7710366388480773398" };
+import { fetchWithoutRedirect } from "../../lib/edge-fetch.js";
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
+  if (url.hostname !== "dev.repscentral.pages.dev") return new Response(null, { status: 404 });
   const sample = url.searchParams.get("sample") || "latest";
-  if (url.hostname !== "dev.repscentral.pages.dev" || !Object.hasOwn(posts, sample)) return new Response(null, { status: 404 });
-  const details = [];
-  const trace = {
-    event(stage, result) { details.push({ stage, status: result.status }); },
-    failure(stage, error) { details.push({ stage, status: error.status, type: error.name }); }
-  };
-  const id = posts[sample];
-  try {
-    const { status, bytes, retrieval } = await resolveTikTokMp4(env.CATALOG_INDEX_BUCKET,
-      "https://www.tiktok.com/@repsscentral_/video/" + id, AbortSignal.timeout(19_000), trace);
-    return Response.json({ id, status, bytes, retrieval, details });
-  } catch (error) {
-    return Response.json({ id, failed: true, slideshow: error.slideshow === true, type: error.name, details }, { status: 502 });
-  }
+  if (!["latest", "previous", "published"].includes(sample)) return new Response(null, { status: 404 });
+  if (!env.TIKTOK_SCHEDULER || !env.TIKTOK_CHECK_SECRET) return new Response(null, { status: 503 });
+  const response = await fetchWithoutRedirect("https://scheduler.internal/media-smoke?sample=" + sample, {
+    method: "POST", headers: { "X-RepsCentral-TikTok-Check": env.TIKTOK_CHECK_SECRET },
+    signal: AbortSignal.timeout(22_000)
+  }, (input, init) => env.TIKTOK_SCHEDULER.fetch(new Request(input, init)));
+  return new Response(response.body, { status: response.status, headers: {
+    "Content-Type": "application/json", "Cache-Control": "no-store", "X-Media-Test-Runtime": "detector-worker"
+  } });
 }

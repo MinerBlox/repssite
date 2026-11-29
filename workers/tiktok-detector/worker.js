@@ -5,6 +5,7 @@ import { runTikTokDetection } from "../../lib/run-tiktok-detection.js";
 import { lookupTikTokMetadata } from "../../functions/api/tiktok-meta.js";
 import { inspectPublishing, processPublishing } from "../../lib/tiktok-publishing.js";
 import { zernioClient } from "../../lib/zernio.js";
+import { runMediaSmoke } from "./media-smoke.js";
 
 const londonTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
@@ -111,10 +112,12 @@ export default {
     }
   },
   async fetch(request, env) {
-    if (request.method !== "POST" || new URL(request.url).pathname !== "/diagnostics") return new Response(null, { status: 404 });
+    const path = new URL(request.url).pathname;
+    if (request.method !== "POST" || !["/diagnostics", "/media-smoke"].includes(path)) return new Response(null, { status: 404 });
     if (!(await isScheduler(request, env.TIKTOK_CHECK_SECRET))) {
       return Response.json({ error: "Scheduler service authentication failed." }, { status: 401 });
     }
+    if (path === "/media-smoke") return runMediaSmoke(request, env);
     const result = await runAutomation(env, simulatedTime(), true, request.headers.get("X-RepsCentral-Run-ID"));
     return Response.json(result, { status: result.status, headers: { "Cache-Control": "no-store" } });
   }
