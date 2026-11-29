@@ -1,5 +1,6 @@
 import { playbackCacheInput } from "../../lib/tiktok-playback-store.js";
 import { resolveTikTokMp4 } from "../../lib/tiktok-video-source.js";
+import refresher from "../../workers/tiktok-playback-refresher/worker.js";
 
 export async function onRequestGet({ request, env }) {
   if (new URL(request.url).hostname !== "dev.repscentral.pages.dev" || !env.CATALOG_INDEX_BUCKET) {
@@ -62,4 +63,17 @@ export async function onRequestGet({ request, env }) {
     }
   }
   return Response.json({ lastRun: saved.lastRun || null, coverage: posts, probes }, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function onRequestPost({ request, env }) {
+  if (new URL(request.url).hostname !== "dev.repscentral.pages.dev" || !env.CATALOG_INDEX_BUCKET) {
+    return new Response(null, { status: 404 });
+  }
+  const token = request.headers.get("X-RepsCentral-Audit");
+  if (!/^[a-f0-9]{64}$/.test(token || "")) return new Response(null, { status: 401 });
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const digest = Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, "0")).join("");
+  if (digest !== "58c2a945cad42e41a2233c0a344f71d66bd6982fdb248b66262747115b6f6de1") return new Response(null, { status: 401 });
+  await refresher.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env);
+  return onRequestGet({ request, env });
 }
