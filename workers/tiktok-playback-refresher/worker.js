@@ -5,6 +5,7 @@ import { resolveTikTokMp4 } from "../../lib/tiktok-video-source.js";
 const minute = 60_000;
 const interval = 5 * minute;
 const stateKey = "private/tiktok-playback-refresher/v1.json";
+const stateVersion = 2;
 const leaseTime = 3 * minute;
 const maxChecks = 50;
 const maxLookups = 10;
@@ -116,7 +117,13 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
 
   const entries = Object.assign(Object.create(null), state.entries);
   const cooldowns = state.cooldowns || {};
-  const lease = await bucket.put(stateKey, JSON.stringify({ entries, cooldowns, lastRun: state.lastRun, leaseUntil: started + leaseTime }), {
+  // Retry misses once on upgrade after correcting the previous provider deadlines.
+  if (state.version !== stateVersion) {
+    for (const entry of Object.values(entries)) {
+      if (entry.failures > 0) Object.assign(entry, { failures: 0, nextAt: started });
+    }
+  }
+  const lease = await bucket.put(stateKey, JSON.stringify({ version: stateVersion, entries, cooldowns, lastRun: state.lastRun, leaseUntil: started + leaseTime }), {
     onlyIf: conditions(saved?.httpEtag)
   });
   if (!lease) return { busy: true };
@@ -215,6 +222,7 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
           watchTimeoutMs: 14_000,
           tikwmTimeoutMs: 16_000,
           playbackOnly: true,
+          probeTimeoutMs: 6_000,
           diagnose: detail,
           acceptCandidate(candidate, provider) {
             const reason = replacementRejection(candidate, current, now());
@@ -264,7 +272,7 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
     stats.deferred += Math.max(0, due.length - maxChecks);
     return stats;
   } finally {
-    const released = await bucket.put(stateKey, JSON.stringify({ entries, cooldowns,
+    const released = await bucket.put(stateKey, JSON.stringify({ version: stateVersion, entries, cooldowns,
       lastRun: { at: started, durationMs: now() - started, stats, refreshedLifetimes, audit }
     }), { onlyIf: conditions(lease.httpEtag) });
     if (!released) console.warn("tiktok_playback_refresh_lease_changed");
