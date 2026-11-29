@@ -184,6 +184,7 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
   }
 }
 
+// Scheduled by the five-minute Cron Trigger in wrangler.jsonc.
 export default {
   async scheduled(controller, env) {
     const stats = await refreshPlaybackUrls(env);
