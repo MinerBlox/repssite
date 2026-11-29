@@ -15,7 +15,8 @@ function conditions(etag) {
 }
 
 export function refreshWindow(lifetime) {
-  return Math.min(30 * minute, lifetime / 2, Math.max(interval, lifetime / 3));
+  if (lifetime > 30 * minute) return 30 * minute;
+  return Math.min(lifetime / 2, Math.max(interval, lifetime / 3));
 }
 
 function nextRefresh(expiresAt, cachedAt) {
@@ -28,7 +29,7 @@ function nextRetry(failures, currentExpiry, now) {
 }
 
 function isImprovement(candidate, current, now) {
-  return candidate.expiresAt > now && (!current ||
+  return Number.isFinite(candidate.expiresAt) && candidate.expiresAt > now && (!current ||
     (candidate.expiresAt > current.expiresAt &&
       (candidate.videoUrl !== current.videoUrl || current.expiresAt <= now)));
 }
@@ -64,7 +65,7 @@ function providerTrace(cooldowns, now) {
 function publishedPosts(videos) {
   const posts = [];
   for (const video of videos) {
-    if (video.isActive === false || video.mediaUrl || video.slides?.length) continue;
+    if (video.isActive === false || video.mediaUrl) continue;
     const entry = playbackCacheInput(video.id, video.tiktokUrl);
     if (entry && !new URL(entry.source).pathname.includes("/photo/")) posts.push({ ...entry, id: video.id });
   }
@@ -79,7 +80,8 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
   const started = now();
   if (state.leaseUntil > started) return { busy: true };
 
-  const { entries = {}, cooldowns = {} } = state;
+  const entries = Object.assign(Object.create(null), state.entries);
+  const cooldowns = state.cooldowns || {};
   const lease = await bucket.put(stateKey, JSON.stringify({ entries, cooldowns, leaseUntil: started + leaseTime }), {
     onlyIf: conditions(saved?.httpEtag)
   });
@@ -103,7 +105,7 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
     stats.published = posts.length;
 
     const due = posts.map(post => ({
-      ...post, previous: Object.hasOwn(entries, post.id) && entries[post.id].source === post.source ? entries[post.id] : null
+      ...post, previous: entries[post.id]?.source === post.source ? entries[post.id] : null
     })).filter(post => !post.previous || post.previous.nextAt <= started)
       .sort((a, b) => (a.previous?.nextAt || 0) - (b.previous?.nextAt || 0));
 
@@ -112,9 +114,7 @@ export async function refreshPlaybackUrls(env, { now = Date.now, request = fetch
       let current;
       let failures = post.previous?.failures || 0;
       const schedule = (nextAt, failureCount = 0) => {
-        Object.defineProperty(entries, post.id, {
-          value: { source: post.source, nextAt, failures: failureCount }, enumerable: true, configurable: true, writable: true
-        });
+        entries[post.id] = { source: post.source, nextAt, failures: failureCount };
       };
       try {
         const object = await bucket.get(post.key);
