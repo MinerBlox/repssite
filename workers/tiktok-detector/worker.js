@@ -77,7 +77,7 @@ export async function runAutomation(env, scheduledTime, diagnostic = false, runI
       const call = env.ZERNIO_API_KEY ? zernioClient(env.ZERNIO_API_KEY, fetch, trace) : null;
       if (diagnostic) {
         return { status: 200, data: await inspectPublishing({ bucket, detectionKey: stateKey, call,
-          sampleId: detection?.sampleId, detectedIds: detection?.detectedIds, trace }) };
+          sampleIds: detection?.sampleIds, detectedIds: detection?.detectedIds, trace }) };
       }
       if (!call) return { status: 503, detail: "ZERNIO_API_KEY is missing on the scheduler Worker." };
       const data = await processPublishing({ bucket, detectionKey: stateKey, call, lookupMetadata: lookupTikTokMetadata, trace });

@@ -155,7 +155,7 @@ async function fetchHtmlMeta(tiktokUrl, read = readHtmlMeta, signal = AbortSigna
   throw new Error("Too many TikTok redirects.");
 }
 
-export async function fetchTikTokAvcKeys(source) {
+export async function fetchTikTokAvcSources(source, signal) {
   const result = await fetchHtmlMeta(source, (html, url) => {
     const id = new URL(url).pathname.match(/\/video\/(\d+)\/?$/)?.[1];
     const video = id ? readPostPayload(html, id)?.video : null;
@@ -163,9 +163,13 @@ export async function fetchTikTokAvcKeys(source) {
     const addresses = qualities.flatMap(item =>
       /^(h264|avc1?)$/i.test(item?.CodecType || "") && Array.isArray(item?.PlayAddr?.UrlList)
         ? item.PlayAddr.UrlList : []);
-    return { keys: addresses.map(officialVideoKey).filter(Boolean) };
-  });
-  return new Set(result.keys);
+    return { addresses: [...new Set(addresses.filter(address => officialVideoKey(address)))] };
+  }, signal);
+  return result.addresses;
+}
+
+export async function fetchTikTokAvcKeys(source) {
+  return new Set((await fetchTikTokAvcSources(source)).map(officialVideoKey));
 }
 
 function readHtmlMeta(html, pageUrl) {
