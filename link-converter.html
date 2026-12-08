@@ -188,26 +188,26 @@
 </head>
 <body class="dark">
   <div class="converter-overlay" id="converter-overlay" hidden>
-    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="hipobuy-link-title">
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="kakobuy-link-title">
       <button class="dialog-close" type="button" onclick="closeConverterPopup()" aria-label="Close converted links">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
       <div class="dialog-grid">
         <div class="panel primary">
-          <div class="pill">RepsCentral x HipoBuy</div>
-          <h2 id="hipobuy-link-title">HIPOBUY LINK</h2>
+          <div class="pill">RepsCentral x KakoBuy</div>
+          <h2 id="kakobuy-link-title">KAKOBUY LINK</h2>
           <p class="lead">The recommended way to buy your item.</p>
           <div class="benefits">
             <div class="benefit"><span class="check">✓</span><span>Best agent.</span></div>
-            <div class="benefit"><span class="check">✓</span><span>25% off shipping.</span></div>
+            <div class="benefit"><span class="check">✓</span><span>$15 off shipping + $400 coupons.</span></div>
             <div class="benefit"><span class="check">✓</span><span>No bait-and-switch.</span></div>
           </div>
-          <button class="main-action" id="go-hipobuy-button" type="button" onclick="openConvertedLink()">GO TO LINK <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
-          <button class="secondary-action" id="copy-hipobuy-button" type="button" onclick="copyPopupLink('hipobuy')"><span data-copy-label>Copy HipoBuy link</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
+          <button class="main-action" id="go-kakobuy-button" type="button" onclick="openConvertedLink()">GO TO LINK <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
+          <button class="secondary-action" id="copy-kakobuy-button" type="button" onclick="copyPopupLink('kakobuy')"><span data-copy-label>Copy KakoBuy link</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
           <div class="signup">
             <h3>Haven't already signed up?</h3>
-            <a class="signup-button" href="https://hipobuy.com/register?inviteCode=QTYP3P8P5" target="_blank" rel="noopener noreferrer">SIGN UP</a>
-            <p class="signup-note">Includes 25% off shipping coupons.</p>
+            <a class="signup-button" href="https://ikako.vip/r/dt3b3" target="_blank" rel="noopener noreferrer">SIGN UP</a>
+            <p class="signup-note">Includes $15 off shipping + $400 coupons.</p>
           </div>
         </div>
         <div class="panel">
@@ -235,7 +235,7 @@
   </div>
 
   <div id="root">
-    <div id="banner">HipoBuy - The cheapest, best and most reliable Chinese agent. <a href="https://hipobuy.com/register?inviteCode=QTYP3P8P5" target="_blank" rel="noopener noreferrer">Sign up today and get up to 40% off your shipping fee →</a></div>
+    <div id="banner">KakoBuy - The cheapest, best and most reliable Chinese agent. <a href="https://ikako.vip/r/dt3b3" target="_blank" rel="noopener noreferrer">Sign up today and get up to $15 off your shipping fee →</a></div>
     <nav>
       <a href="index.html?noPopup=1" class="nav-logo">repscentral</a>
       <div class="nav-links">
@@ -267,10 +267,10 @@
       <section class="hero">
         <div class="eyebrow">RepsCentral Utilities</div>
         <h1 class="page-title">LINK CONVERTER</h1>
-        <p class="page-sub">Paste a marketplace or supported agent link and turn it into a HipoBuy-ready product URL.</p>
+        <p class="page-sub">Paste a marketplace or supported agent link and turn it into a KakoBuy-ready product URL.</p>
       </section>
       <div class="converter-label">Paste product link</div>
-      <form class="converter-box" id="link-converter" onsubmit="event.preventDefault(); convertToHipoBuy();">
+      <form class="converter-box" id="link-converter" onsubmit="event.preventDefault(); convertToKakoBuy();">
         <label class="sr-only" for="converter-input">Marketplace or agent link</label>
         <div class="converter-row">
           <input id="converter-input" class="converter-input" type="text" placeholder="Paste link here..." autocomplete="off" required>
@@ -370,8 +370,12 @@
       return current;
     }
 
-    const HIPOBUY_INVITE_CODE = 'QTYP3P8P5';
-    function buildHipoBuyLink(platform, id) { return `https://hipobuy.com/product/${platform}/${id}?inviteCode=${HIPOBUY_INVITE_CODE}`; }
+    function buildKakoBuyLink(platform, id) {
+      const raw = platform === "weidian" ? "https://weidian.com/item.html?itemID=" + id :
+        platform === "taobao" ? "https://item.taobao.com/item.htm?id=" + id :
+        "https://detail.1688.com/offer/" + id + ".html";
+      return "https://kakobuy.com/item/details?url=" + encodeURIComponent(raw) + "&affcode=dt3b3";
+    }
 
     function convertLinkValue(rawInput) {
       const cleanedInput = (rawInput || '').trim();
@@ -382,43 +386,41 @@
       const host = url.hostname.toLowerCase();
       const path = url.pathname;
 
-      if (hostMatches(host, 'hipobuy.com')) {
-        if (/\/product\/(weidian|taobao|1688)\/\d+/i.test(path)) {
-          url.searchParams.set('inviteCode', HIPOBUY_INVITE_CODE);
-          return { ok: true, link: url.toString(), platform: path.split('/')[2] };
-        }
-        return { ok: false, reason: 'This is already a HipoBuy link, but it is not in a direct product format I can normalize safely.' };
-      }
+      if (hostMatches(host, "hipobuy.com")) {
+      const match = path.match(/^\/product\/(weidian|taobao|1688)\/(\d{1,30})\/?$/i);
+      if (match) return { ok: true, link: buildKakoBuyLink(match[1].toLowerCase(), match[2]), platform: match[1].toLowerCase() };
+      return { ok: false, reason: "Paste a direct product link from your previous agent." };
+    }
       if (hostMatches(host, 'weidian.com') || hostMatches(host, 'youshop10.com')) {
         const id = url.searchParams.get('itemID') || url.searchParams.get('itemId') || url.searchParams.get('id');
-        if (validProductId(id)) return { ok: true, link: buildHipoBuyLink('weidian', id), platform: 'weidian' };
+        if (validProductId(id)) return { ok: true, link: buildKakoBuyLink('weidian', id), platform: 'weidian' };
       }
       if (hostMatches(host, 'taobao.com') || hostMatches(host, 'tmall.com')) {
         const id = url.searchParams.get('id');
-        if (validProductId(id)) return { ok: true, link: buildHipoBuyLink('taobao', id), platform: 'taobao' };
+        if (validProductId(id)) return { ok: true, link: buildKakoBuyLink('taobao', id), platform: 'taobao' };
       }
       if (hostMatches(host, '1688.com') || hostMatches(host, 'alibaba.com')) {
         const id = extract1688Id(url.toString());
-        if (validProductId(id)) return { ok: true, link: buildHipoBuyLink('1688', id), platform: '1688' };
+        if (validProductId(id)) return { ok: true, link: buildKakoBuyLink('1688', id), platform: '1688' };
       }
       if (hostMatches(host, 'cnfans.com')) {
         const id = url.searchParams.get('id') || url.searchParams.get('spuNo');
         const platform = normalizePlatform(url.searchParams.get('shop_type') || url.searchParams.get('platform'));
-        if (validProductId(id) && platform) return { ok: true, link: buildHipoBuyLink(platform, id), platform };
+        if (validProductId(id) && platform) return { ok: true, link: buildKakoBuyLink(platform, id), platform };
       }
       if (hostMatches(host, 'mulebuy.com')) {
         const id = url.searchParams.get('id');
         const platform = normalizePlatform(url.searchParams.get('platform'));
-        if (validProductId(id) && platform) return { ok: true, link: buildHipoBuyLink(platform, id), platform };
+        if (validProductId(id) && platform) return { ok: true, link: buildKakoBuyLink(platform, id), platform };
       }
       if (hostMatches(host, 'acbuy.com')) {
         const id = url.searchParams.get('id');
         const platform = normalizePlatform(url.searchParams.get('source'));
-        if (validProductId(id) && platform) return { ok: true, link: buildHipoBuyLink(platform, id), platform };
+        if (validProductId(id) && platform) return { ok: true, link: buildKakoBuyLink(platform, id), platform };
       }
       if (hostMatches(host, 'oopbuy.com')) {
         const match = path.match(/\/product\/(weidian|taobao|1688)\/(\d+)/i);
-        if (match) return { ok: true, link: buildHipoBuyLink(match[1].toLowerCase(), match[2]), platform: match[1].toLowerCase() };
+        if (match) return { ok: true, link: buildKakoBuyLink(match[1].toLowerCase(), match[2]), platform: match[1].toLowerCase() };
       }
       if (hostMatches(host, 'pandabuy.com') || hostMatches(host, 'kakobuy.com') || hostMatches(host, 'hoobuy.com') || hostMatches(host, 'lovegobuy.com') || hostMatches(host, 'orientdig.com') || hostMatches(host, 'allchinabuy.com') || hostMatches(host, 'superbuy.com') || hostMatches(host, 'cssbuy.com')) {
         const maybeUnwrapped = unwrapAgentLink(url.toString());
@@ -430,17 +432,12 @@
       return { ok: false, reason: 'I could not read a supported item ID from that link. Try the original Weidian, Taobao or 1688 product URL instead.' };
     }
 
-    let convertedHipoBuyLink = '';
+    let convertedKakoBuyLink = '';
     let convertedRawLink = '';
 
-    function buildRawMarketplaceLink(hipobuyLink) {
-      const match = hipobuyLink.match(/\/product\/(weidian|taobao|1688)\/(\d+)/i);
-      if (!match) return '';
-      const platform = match[1].toLowerCase();
-      const id = match[2];
-      if (platform === 'weidian') return `https://weidian.com/item.html?itemID=${id}`;
-      if (platform === 'taobao') return `https://item.taobao.com/item.htm?id=${id}`;
-      return `https://detail.1688.com/offer/${id}.html`;
+    function buildRawMarketplaceLink(kakobuyLink) {
+      try { return new URL(kakobuyLink).searchParams.get("url") || ""; }
+      catch { return ""; }
     }
 
     function openConverterPopup() {
@@ -456,7 +453,7 @@
       document.getElementById('converter-input').focus();
     }
 
-    function convertToHipoBuy() {
+    function convertToKakoBuy() {
       const input = document.getElementById('converter-input').value;
       const output = document.getElementById('converter-output');
       const status = document.getElementById('converter-status');
@@ -466,7 +463,7 @@
         status.innerHTML = `<strong>Could not convert:</strong> ${result.reason}`;
         return;
       }
-      convertedHipoBuyLink = result.link;
+      convertedKakoBuyLink = result.link;
       convertedRawLink = buildRawMarketplaceLink(result.link) || unwrapAgentLink(input);
       output.value = result.link;
       status.textContent = '';
@@ -474,9 +471,9 @@
     }
 
     async function copyPopupLink(type) {
-      const value = type === 'hipobuy' ? convertedHipoBuyLink : convertedRawLink;
-      const button = document.getElementById(type === 'hipobuy' ? 'copy-hipobuy-button' : 'copy-raw-button');
-      const defaultLabel = type === 'hipobuy' ? 'Copy HipoBuy link' : 'COPY RAW LINK';
+      const value = type === 'kakobuy' ? convertedKakoBuyLink : convertedRawLink;
+      const button = document.getElementById(type === 'kakobuy' ? 'copy-kakobuy-button' : 'copy-raw-button');
+      const defaultLabel = type === 'kakobuy' ? 'Copy KakoBuy link' : 'COPY RAW LINK';
       const label = button.querySelector('[data-copy-label]') || button;
       const liveStatus = document.getElementById('converter-modal-status');
       try {
@@ -488,8 +485,8 @@
     }
 
     function openConvertedLink() {
-      if (!convertedHipoBuyLink) return;
-      window.open(convertedHipoBuyLink, '_blank', 'noopener,noreferrer');
+      if (!convertedKakoBuyLink) return;
+      window.open(convertedKakoBuyLink, '_blank', 'noopener,noreferrer');
     }
 
     document.getElementById('converter-overlay').addEventListener('click', (event) => { if (event.target === event.currentTarget) closeConverterPopup(); });

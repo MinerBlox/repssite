@@ -772,7 +772,7 @@
 </head>
 <body class="dark">
 <!-- ── MODAL ── -->
-<div id="modal-overlay" role="dialog" aria-modal="true" aria-label="HipoBuy signup and tutorial" style="display:none">
+<div id="modal-overlay" role="dialog" aria-modal="true" aria-label="KakoBuy signup and tutorial" style="display:none">
   <div class="modal-box" id="modal-box">
     <div class="modal-top-bar"></div>
     <button class="modal-close" onclick="closeModal()" aria-label="Close">
@@ -789,8 +789,8 @@
 
   <div id="root">
     <div id="banner">
-      HipoBuy - The cheapest, best and most reliable Chinese agent.&nbsp;
-      <a href="https://hipobuy.com/register?inviteCode=QTYP3P8P5" target="_blank" rel="noopener noreferrer">Sign up today and get up to 40% off your shipping fee →</a>
+      KakoBuy - The cheapest, best and most reliable Chinese agent.&nbsp;
+      <a href="https://ikako.vip/r/dt3b3" target="_blank" rel="noopener noreferrer">Sign up today and get up to $15 off your shipping fee →</a>
     </div>
 
     <nav>
@@ -911,7 +911,7 @@
   </div>
   <script>
 /* Spreadsheet popup experiment: alternate every page visit per browser. */
-const HIPOBUY_LINK = "https://hipobuy.com/register?inviteCode=QTYP3P8P5";
+const KAKOBUY_LINK = "https://ikako.vip/r/dt3b3";
 /* ── MODAL ── */
 let modalStep = "intro";
 let step1Done = false;
@@ -977,12 +977,12 @@ function renderModal() {
   if (modalStep === "intro") {
     content.innerHTML = `
       <div style="text-align:center;margin-bottom:20px">
-        <div class="modal-intro-badge">✦ REPSCENTRAL x HIPOBUY</div>
-        <h2 class="modal-title">BRINGING YOU <span>35% OFF</span> SHIPPING</h2>
+        <div class="modal-intro-badge">✦ REPSCENTRAL x KAKOBUY</div>
+        <h2 class="modal-title">GET <span>$15 OFF</span> SHIPPING + $400 COUPONS</h2>
         <p class="modal-sub">in 3 simple steps...</p>
       </div>
       <div class="intro-steps">
-        ${[["🦛","SIGN UP TO HIPOBUY"],["🛒","BROWSE SPREADSHEET"],["📦","SHIP YOUR HAUL!"]].map(([emoji,label],i)=>`
+        ${[["🛍️","SIGN UP TO KAKOBUY"],["🛒","BROWSE SPREADSHEET"],["📦","SHIP YOUR HAUL!"]].map(([emoji,label],i)=>`
           <div class="intro-step" style="animation-delay:${i*0.08}s">
             <div class="intro-step-emoji">${emoji}</div>
             <div class="intro-step-label">${label}</div>
@@ -1004,16 +1004,7 @@ function renderModal() {
       <button class="modal-dismiss" onclick="closeModal()">Skip to spreadsheet
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
-      <div class="modal-counter">
-        <div>
-          <div class="counter-label">Trusted by 1M+ users</div>
-          <div style="display:flex;align-items:baseline;gap:6px">
-            <span class="counter-number" id="modal-counter-num">${counterVal.toLocaleString()}</span>
-            <span class="counter-sub">people already signed up</span>
-          </div>
-        </div>
-        <div class="counter-live"><span class="live-dot"></span>LIVE</div>
-      </div>
+      <div class="modal-counter"><div><div class="counter-label">KakoBuy welcome offer</div><div class="counter-number">$15 off shipping</div><div class="counter-sub">+ $400 coupons · offer terms apply</div></div></div>
     `;
   } else if (modalStep === "step1") {
     content.innerHTML = `
@@ -1030,13 +1021,13 @@ function renderModal() {
           <span class="progress-label">1 / 6</span>
         </div>
         <div class="step-badge">STEP 1</div>
-        <h2 class="step-title">First, sign up to HipoBuy.</h2>
-        <a href="${HIPOBUY_LINK}" target="_blank" rel="noopener noreferrer" class="step-link">
+        <h2 class="step-title">First, sign up to KakoBuy.</h2>
+        <a href="${KAKOBUY_LINK}" target="_blank" rel="noopener noreferrer" class="step-link">
           <div class="step-link-left">
-            <span style="font-size:20px">🦛</span>
+            <span style="font-size:20px">🛍️</span>
             <div>
-              <div class="title">SIGN UP TO HIPOBUY</div>
-              <div class="sub">(includes 35% off shipping coupons)</div>
+              <div class="title">SIGN UP TO KAKOBUY</div>
+              <div class="sub">(includes $15 off shipping + $400 coupons)</div>
             </div>
           </div>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.8"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -1067,7 +1058,7 @@ function renderModal() {
         <div class="step-badge">STEP 2</div>
         <h2 class="step-title">Watch the quick tutorial.</h2>
         <div class="yt-embed">
-          <iframe src="https://www.youtube.com/embed/XsZZQPKLChY" title="HipoBuy Tutorial"
+          <iframe src="https://www.youtube.com/embed/XsZZQPKLChY" title="Previous agent tutorial (temporary)"
             allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
         <div class="checkbox-row" onclick="checkStep2(${!step2Done})">
