@@ -223,7 +223,7 @@
             <div class="platform-title">Supported marketplaces</div>
             <div class="platform-grid">
               <div class="platform"><div class="platform-name">Weidian</div><img src="systemimages/weidianlogo.png" alt="Weidian"><div class="supported">Supported ✓</div></div>
-              <div class="platform"><div class="platform-name">Taobao</div><img src="systemimages/taobaologo.png" alt="Taobao"><div class="supported">Supported ✓</div></div>
+              <div class="platform"><div class="platform-name">Taobao / Tmall</div><img src="systemimages/taobaologo.png" alt="Taobao"><div class="supported">Supported ✓</div></div>
               <div class="platform"><div class="platform-name">1688</div><img src="systemimages/1688logo.png" alt="1688"><div class="supported">Supported ✓</div></div>
             </div>
             <div class="platform-note"><p>If links do not work, they may have been removed by the seller.</p><p>Alternatively, it may be worth trying a different agent.</p></div>
@@ -267,7 +267,7 @@
       <section class="hero">
         <div class="eyebrow">RepsCentral Utilities</div>
         <h1 class="page-title">LINK CONVERTER</h1>
-        <p class="page-sub">Paste a marketplace or supported agent link and turn it into a KakoBuy-ready product URL.</p>
+        <p class="page-sub">Paste a Weidian, Taobao, Tmall, 1688 or supported shopping-agent link to get a KakoBuy link and the original marketplace URL.</p>
       </section>
       <div class="converter-label">Paste product link</div>
       <form class="converter-box" id="link-converter" onsubmit="event.preventDefault(); convertToKakoBuy();">
@@ -302,144 +302,10 @@
       applyTheme();
     }
 
-    function safeDecode(value) {
-      let output = value || '';
-      for (let i = 0; i < 4; i++) {
-        try {
-          const decoded = decodeURIComponent(output);
-          if (decoded === output) break;
-          output = decoded;
-        } catch (error) { break; }
-      }
-      return output;
-    }
-
-    function hostMatches(host, domain) {
-      return host === domain || host.endsWith(`.${domain}`);
-    }
-
-    function validProductId(value) {
-      return /^\d{1,30}$/.test(String(value || ""));
-    }
-
-    function normalizePlatform(value) {
-      if (!value) return null;
-      const v = value.toLowerCase();
-      if (v.includes('weidian') || v === 'wd') return 'weidian';
-      if (v.includes('taobao') || v === 'tb' || v.includes('tmall')) return 'taobao';
-      if (v.includes('1688') || v === 'alibaba') return '1688';
-      return null;
-    }
-
-    function firstUrlFromText(value) {
-      const match = value.match(/https?:\/\/[^\s"'<>]+/i);
-      return match ? match[0] : value.trim();
-    }
-
-    function extract1688Id(urlString) {
-      const offerMatch = urlString.match(/offer\/(\d+)\.html/i);
-      if (offerMatch) return offerMatch[1];
-      try {
-        const url = new URL(urlString);
-        return url.searchParams.get('offerId') || url.searchParams.get('id') || null;
-      } catch (error) { return null; }
-    }
-
-    function unwrapAgentLink(rawInput) {
-      let current = firstUrlFromText(rawInput);
-      const seen = new Set();
-      const paramCandidates = ['url', 'target', 'targetUrl', 'redirect', 'redirectUrl', 'searchInfo', 'originKeywordUrl', 'originUrl', 'itemUrl', 'goodsLink', 'productLink', 'link', 'ru', 'u'];
-      for (let i = 0; i < 5; i++) {
-        current = safeDecode(current).replace(/&amp;/g, '&').trim();
-        if (!current || seen.has(current)) break;
-        seen.add(current);
-        try {
-          const url = new URL(current);
-          let nested = null;
-          for (const key of paramCandidates) {
-            const value = url.searchParams.get(key);
-            if (value && /^https?:/i.test(safeDecode(value))) {
-              nested = safeDecode(value);
-              break;
-            }
-          }
-          if (nested) { current = nested; continue; }
-        } catch (error) { break; }
-        break;
-      }
-      return current;
-    }
-
-    function buildKakoBuyLink(platform, id) {
-      const raw = platform === "weidian" ? "https://weidian.com/item.html?itemID=" + id :
-        platform === "taobao" ? "https://item.taobao.com/item.htm?id=" + id :
-        "https://detail.1688.com/offer/" + id + ".html";
-      return "https://kakobuy.com/item/details?url=" + encodeURIComponent(raw) + "&affcode=dt3b3";
-    }
-
-    function convertLinkValue(rawInput) {
-      const cleanedInput = (rawInput || '').trim();
-      if (!cleanedInput) return { ok: false, reason: 'Paste a link first.' };
-      const candidate = unwrapAgentLink(cleanedInput);
-      let url;
-      try { url = new URL(candidate); } catch (error) { return { ok: false, reason: 'That does not look like a valid URL.' }; }
-      const host = url.hostname.toLowerCase();
-      const path = url.pathname;
-
-      if (hostMatches(host, "hipobuy.com")) {
-      const match = path.match(/^\/product\/(weidian|taobao|1688)\/(\d{1,30})\/?$/i);
-      if (match) return { ok: true, link: buildKakoBuyLink(match[1].toLowerCase(), match[2]), platform: match[1].toLowerCase() };
-      return { ok: false, reason: "Paste a direct product link from your previous agent." };
-    }
-      if (hostMatches(host, 'weidian.com') || hostMatches(host, 'youshop10.com')) {
-        const id = url.searchParams.get('itemID') || url.searchParams.get('itemId') || url.searchParams.get('id');
-        if (validProductId(id)) return { ok: true, link: buildKakoBuyLink('weidian', id), platform: 'weidian' };
-      }
-      if (hostMatches(host, 'taobao.com') || hostMatches(host, 'tmall.com')) {
-        const id = url.searchParams.get('id');
-        if (validProductId(id)) return { ok: true, link: buildKakoBuyLink('taobao', id), platform: 'taobao' };
-      }
-      if (hostMatches(host, '1688.com') || hostMatches(host, 'alibaba.com')) {
-        const id = extract1688Id(url.toString());
-        if (validProductId(id)) return { ok: true, link: buildKakoBuyLink('1688', id), platform: '1688' };
-      }
-      if (hostMatches(host, 'cnfans.com')) {
-        const id = url.searchParams.get('id') || url.searchParams.get('spuNo');
-        const platform = normalizePlatform(url.searchParams.get('shop_type') || url.searchParams.get('platform'));
-        if (validProductId(id) && platform) return { ok: true, link: buildKakoBuyLink(platform, id), platform };
-      }
-      if (hostMatches(host, 'mulebuy.com')) {
-        const id = url.searchParams.get('id');
-        const platform = normalizePlatform(url.searchParams.get('platform'));
-        if (validProductId(id) && platform) return { ok: true, link: buildKakoBuyLink(platform, id), platform };
-      }
-      if (hostMatches(host, 'acbuy.com')) {
-        const id = url.searchParams.get('id');
-        const platform = normalizePlatform(url.searchParams.get('source'));
-        if (validProductId(id) && platform) return { ok: true, link: buildKakoBuyLink(platform, id), platform };
-      }
-      if (hostMatches(host, 'oopbuy.com')) {
-        const match = path.match(/\/product\/(weidian|taobao|1688)\/(\d+)/i);
-        if (match) return { ok: true, link: buildKakoBuyLink(match[1].toLowerCase(), match[2]), platform: match[1].toLowerCase() };
-      }
-      if (hostMatches(host, 'pandabuy.com') || hostMatches(host, 'kakobuy.com') || hostMatches(host, 'hoobuy.com') || hostMatches(host, 'lovegobuy.com') || hostMatches(host, 'orientdig.com') || hostMatches(host, 'allchinabuy.com') || hostMatches(host, 'superbuy.com') || hostMatches(host, 'cssbuy.com')) {
-        const maybeUnwrapped = unwrapAgentLink(url.toString());
-        if (maybeUnwrapped !== url.toString()) return convertLinkValue(maybeUnwrapped);
-      }
-      if (hostMatches(host, 'cssbuy.com') && url.toString().match(/item-(\d+)\.html/i)) {
-        return { ok: false, reason: 'I found the item ID, but CSSBuy links do not reliably expose the source platform. Paste the original Weidian, Taobao or 1688 link for a precise conversion.' };
-      }
-      return { ok: false, reason: 'I could not read a supported item ID from that link. Try the original Weidian, Taobao or 1688 product URL instead.' };
-    }
-
     let convertedKakoBuyLink = '';
     let convertedRawLink = '';
-
-    function buildRawMarketplaceLink(kakobuyLink) {
-      try { return new URL(kakobuyLink).searchParams.get("url") || ""; }
-      catch { return ""; }
-    }
-
+    const parserModule = import('/lib/agent-link-converter.mjs?v=discord-port-1');
+    
     function openConverterPopup() {
       const overlay = document.getElementById('converter-overlay');
       overlay.hidden = false;
@@ -453,21 +319,47 @@
       document.getElementById('converter-input').focus();
     }
 
-    function convertToKakoBuy() {
-      const input = document.getElementById('converter-input').value;
+    async function convertToKakoBuy() {
+      const input = document.getElementById('converter-input');
       const output = document.getElementById('converter-output');
       const status = document.getElementById('converter-status');
-      const result = convertLinkValue(input);
-      if (!result.ok) {
-        output.value = '';
-        status.innerHTML = `<strong>Could not convert:</strong> ${result.reason}`;
-        return;
+      const button = document.querySelector('#link-converter button[type="submit"]');
+      if (button.disabled) return;
+      button.disabled = true;
+      button.textContent = 'Converting…';
+      output.value = convertedKakoBuyLink = convertedRawLink = '';
+      status.textContent = 'Checking product link…';
+      try {
+        const parser = await parserModule;
+        const candidate = parser.extractInput(input.value);
+        let result = parser.buildLinks(parser.parseLocal(candidate));
+        if (!result && parser.shortCandidates(candidate).length) {
+          status.textContent = 'Resolving short link…';
+          const response = await fetch('/api/convert-link', {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({url:candidate}), signal: AbortSignal.timeout(15000)
+          });
+          if (response.ok) {
+            const resolved = await response.json();
+            result = parser.buildLinks(resolved);
+          }
+        }
+        if (!result) {
+          status.textContent = 'Could not identify a supported product. Open short links and paste the full Weidian, Taobao, Tmall, 1688 or agent product URL.';
+          return;
+        }
+        convertedKakoBuyLink = result.link;
+        convertedRawLink = result.raw;
+        output.value = result.link;
+        status.textContent = '';
+        document.getElementById('converter-modal-status').textContent = '';
+        openConverterPopup();
+      } catch (error) {
+        status.textContent = 'Could not convert this link. Try again or paste the full marketplace URL.';
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Convert';
       }
-      convertedKakoBuyLink = result.link;
-      convertedRawLink = buildRawMarketplaceLink(result.link) || unwrapAgentLink(input);
-      output.value = result.link;
-      status.textContent = '';
-      openConverterPopup();
     }
 
     async function copyPopupLink(type) {
