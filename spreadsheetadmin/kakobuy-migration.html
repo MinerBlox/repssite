@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>KakoBuy Link Migration | RepsCentral Admin</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#0a0a0b;color:#f0f0f0;font:15px/1.6 system-ui,sans-serif}main{max-width:840px;margin:auto;padding:24px 16px 60px}h1{line-height:1.2}a{color:#4da6ff}section{background:#111114;border:1px solid #29292d;padding:18px;border-radius:12px;margin:16px 0}input,button{font:inherit;border-radius:8px;padding:10px 14px}input{display:block;width:100%;margin:8px 0;background:#18181c;color:#fff;border:1px solid #444}button{background:#4da6ff;color:#081722;border:0;font-weight:700;margin:5px 5px 5px 0;cursor:pointer}button:disabled{opacity:.45;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#18181c;padding:12px;border-radius:8px;max-height:360px;overflow:auto}label{display:block}[hidden]{display:none!important}</style></head>
+<body><main><a href="/spreadsheetadmin/">← Spreadsheet Admin</a><h1>KakoBuy link migration</h1><p>Scan both product catalogues and saved video item links. Only recognized HipoBuy product URLs are eligible. Nothing is written until you explicitly apply the preview.</p>
+<section id="login"><form id="login-form"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form></section>
+<section id="admin" hidden><p><strong>Warning:</strong> dev and production use the same Firestore project. Applying will change real catalogue records. Rebuild both public caches afterwards.</p><button id="scan">Scan / dry run</button><button id="backup" disabled>Download backup</button><button id="apply" disabled>Apply migration</button><button id="logout">Sign out</button><p id="summary"></p><pre id="report"></pre><p id="next" hidden>Run <a href="https://github.com/MinerBlox/repssite/actions/workflows/build-product-cache.yml" target="_blank" rel="noopener">Build Product Cache</a> with target <strong>spreadsheet</strong> and then <strong>video</strong>. Re-scan to verify.</p></section><p id="status" role="status" aria-live="polite"></p>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getFirestore, collection, doc, getDocsFromServer, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { enableAppCheck } from "/firebase-app-check.js?v=2026-07-01-preview-skip";
+const firebaseConfig = { apiKey: "AIzaSyDTTzoJlvr0mYxwx82cQ9JJn8rXrMEy7JA", authDomain: "reps-central.firebaseapp.com", projectId: "reps-central", storageBucket: "reps-central.firebasestorage.app", messagingSenderId: "812299387060", appId: "1:812299387060:web:1c93d1e7bf30b05653d7e1", measurementId: "G-8T7F9F1FZ9" };
+const ADMIN_UID = "3jC9pWkF5ZeHIDtd1LrPR1Ptvbz1";
+const app=initializeApp(firebaseConfig);enableAppCheck(app);
+const auth=getAuth(app),db=getFirestore(app);
+const $=id=>document.getElementById(id);
+const sources=["liveproducts","videoproducts","videos","videoDrafts"];
+const fields=["agentUrl","agentLink","productUrl"];
+let plan=[],backedUp=false,busy=false;
+const isAdmin=()=>auth.currentUser?.uid===ADMIN_UID;
+const status=message=>{$("status").textContent=message;};
+function controls(){ $("scan").disabled=busy; $("logout").disabled=busy; $("backup").disabled=busy||!plan.length; $("apply").disabled=busy||!plan.length||!backedUp; }
+function parseOld(value){
+  if(typeof value!=="string")return null;
+  let url;try{url=new URL(value.trim());}catch{return null;}
+  if(url.hostname!=="hipobuy.com"&&!url.hostname.endsWith(".hipobuy.com"))return null;
+  return url;
+}
+function convert(value){
+  const url=parseOld(value);
+  if(!url||!["http:","https:"].includes(url.protocol)||url.username||url.password||url.port)return null;
+  const match=url.pathname.match(/^\/product\/(weidian|taobao|1688)\/(\d{1,30})\/?$/i);
+  if(!match)return null;
+  const platform=match[1].toLowerCase(),id=match[2];
+  const raw=platform==="weidian"?"https://weidian.com/item.html?itemID="+id:platform==="taobao"?"https://item.taobao.com/item.htm?id="+id:"https://detail.1688.com/offer/"+id+".html";
+  return "https://kakobuy.com/item/details?url="+encodeURIComponent(raw)+"&affcode=dt3b3";
+}
+const isVideo=source=>source==="videos"||source==="videoDrafts";
+function findChanges(source,data){
+ const changes=[],unknown=[];
+ const inspect=(item,index)=>{for(const field of fields){const before=item?.[field];if(!parseOld(before))continue;const after=convert(before);const entry={field,before,...(index===undefined?{}:{index,itemId:item.id??null})};if(after)changes.push({...entry,after});else unknown.push(entry);}};
+ if(isVideo(source)){if(Array.isArray(data.items))data.items.forEach((item,index)=>inspect(item,index));}else inspect(data);
+ return {changes,unknown};
+}
+function reset(){plan=[];backedUp=false;$("report").textContent="";$("summary").textContent="";$("next").hidden=true;controls();}
+$("login-form").addEventListener("submit",async e=>{e.preventDefault();try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("password").value="";}catch(err){status(err.message);}});
+onAuthStateChanged(auth,async user=>{if(user&&user.uid!==ADMIN_UID){await signOut(auth);status("Admin access required.");return;}$("login").hidden=!!user;$("admin").hidden=!user;reset();});
+$("logout").onclick=()=>signOut(auth);
+$("scan").onclick=async()=>{
+ if(!isAdmin()||busy)return;reset();busy=true;controls();
+ const unknown=[],counts={};
+ try{
+  for(const source of sources){
+   status("Scanning "+source+"…");const snap=await getDocsFromServer(collection(db,source));counts[source]=0;
+   for(const row of snap.docs){const result=findChanges(source,row.data());if(result.changes.length){plan.push({source,id:row.id,changes:result.changes});counts[source]+=result.changes.length;}for(const x of result.unknown)unknown.push({source,id:row.id,...x});}
+  }
+  if(!isAdmin())throw new Error("Admin session ended.");
+  const total=plan.reduce((sum,x)=>sum+x.changes.length,0);
+  $("summary").textContent=total+" convertible links in "+plan.length+" documents. "+unknown.length+" unrecognized HipoBuy links left untouched. "+Object.entries(counts).map(([k,v])=>k+": "+v).join(" · ");
+  $("report").textContent=JSON.stringify({examples:plan.slice(0,8),unrecognized:unknown},null,2);
+  status("Scan complete. No database changes made.");
+ }catch(err){plan=[];status("Scan failed; no writes made: "+err.message);}finally{busy=false;controls();}
+};
+$("backup").onclick=()=>{
+ if(!isAdmin()||!plan.length||busy)return;
+ const blob=new Blob([JSON.stringify({project:"reps-central",createdAt:new Date().toISOString(),plan},null,2)],{type:"application/json"});
+ const link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download="kakobuy-migration-backup-"+new Date().toISOString().slice(0,10)+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);backedUp=true;controls();
+};
+$("apply").onclick=async()=>{
+ if(!isAdmin()||busy||!backedUp||!plan.length)return;
+ if(!confirm("Apply "+plan.length+" document updates to the shared live Firestore database?"))return;
+ busy=true;controls();let done=0,skipped=0;const errors=[];
+ try{
+  for(const entry of plan){
+   if(!isAdmin())throw new Error("Admin session ended.");
+   try{
+    const changed=await runTransaction(db,async transaction=>{
+     const ref=doc(db,entry.source,entry.id),snap=await transaction.get(ref);
+     if(!snap.exists())return false;
+     const data=snap.data(),patch={};
+     if(isVideo(entry.source)){
+      if(!Array.isArray(data.items))return false;
+      const items=data.items.map(item=>item&&typeof item==="object"?{...item}:item);
+      for(const change of entry.changes){const item=items[change.index];if(!item||(item.id??null)!==change.itemId||item[change.field]!==change.before)return false;item[change.field]=change.after;}
+      patch.items=items;
+     }else{for(const change of entry.changes){if(data[change.field]!==change.before)return false;patch[change.field]=change.after;}}
+     transaction.update(ref,{...patch,updatedAt:serverTimestamp()});return true;
+    });
+    if(changed)done++;else skipped++;
+   }catch(err){errors.push({source:entry.source,id:entry.id,error:err.message});}
+   status("Processed "+(done+skipped+errors.length)+" / "+plan.length+" documents.");
+  }
+  let cache="";
+  try{const token=await auth.currentUser.getIdToken();const response=await fetch("/api/videos-feed",{method:"POST",headers:{Authorization:"Bearer "+token}});if(!response.ok)throw new Error("HTTP "+response.status);cache=" Video feed invalidated.";}catch(err){cache=" Video feed invalidation failed: "+err.message;}
+  $("report").textContent=JSON.stringify({updated:done,skipped,errors},null,2);status("Updated "+done+" documents; skipped "+skipped+" changed records; "+errors.length+" failed."+cache+" Rebuild both product caches.");
+ }catch(err){status("Stopped after "+done+" updates: "+err.message);}
+ finally{plan=[];backedUp=false;busy=false;$("next").hidden=false;controls();}
+};
+</script></main></body></html>
