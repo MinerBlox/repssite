@@ -1,3 +1,4 @@
+import { convertPublicVideos } from "../../lib/kakobuy-public-links.mjs";
 import { isAdmin } from "./catalog-index.js";
 
 const feedKey = "catalog/public-videos-feed-v2.json";
@@ -64,7 +65,7 @@ async function whenRefreshed(bucket) {
   for (const delay of [100, 250, 500, 900, 1500]) {
     await new Promise(resolve => setTimeout(resolve, delay));
     const { value } = await readFeed(bucket);
-    if (Array.isArray(value?.videos)) return json({ videos: value.videos });
+    if (Array.isArray(value?.videos)) return json({ videos: convertPublicVideos(value.videos) });
     if (!(value?.refreshUntil > Date.now())) break;
   }
   return json({ error: "The video feed is refreshing." }, 503);
@@ -75,7 +76,7 @@ export async function onRequestGet({ env }) {
   if (!bucket) return json({ error: "Video storage unavailable." }, 503);
   try {
     const { etag, value } = await readFeed(bucket);
-    if (value?.expiresAt > Date.now() && Array.isArray(value.videos)) return json({ videos: value.videos });
+    if (value?.expiresAt > Date.now() && Array.isArray(value.videos)) return json({ videos: convertPublicVideos(value.videos) });
     if (value?.refreshUntil > Date.now()) return await whenRefreshed(bucket);
     const lease = await writeFeed(bucket, etag, { refreshUntil: Date.now() + 15000 });
     if (!lease) return await whenRefreshed(bucket);
@@ -84,7 +85,7 @@ export async function onRequestGet({ env }) {
       // An admin saved while the snapshot was loading.
       return json({ error: "The video feed changed during refresh." }, 503);
     }
-    return json({ videos });
+    return json({ videos: convertPublicVideos(videos) });
   } catch (error) {
     console.error("Video feed refresh failed", error);
     return json({ error: "The video feed could not be loaded." }, 502);

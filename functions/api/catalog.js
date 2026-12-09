@@ -1,3 +1,4 @@
+import { convertPublicProduct } from "../../lib/kakobuy-public-links.mjs";
 import { isAdmin } from "./catalog-index.js";
 
 const albums = {
@@ -65,7 +66,7 @@ async function readCatalog(bucket, album) {
     generatedAt: parsed?.generatedAt || null,
     count: products.length,
     categories: Array.isArray(parsed.categories) ? parsed.categories : [],
-    products
+    products: products.map(convertPublicProduct)
   };
 }
 
@@ -119,7 +120,7 @@ export async function onRequestGet({ request, env }) {
     return json(
       { products, generatedAt: catalog.generatedAt, version: catalog.version },
       200,
-      { "Cache-Control": "public, max-age=300, s-maxage=900" }
+      { "Cache-Control": "no-store" }
     );
   }
 
@@ -140,14 +141,14 @@ export async function onRequestGet({ request, env }) {
     return json(
       { product, generatedAt: catalog.generatedAt, version: catalog.version },
       200,
-      { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=3600" }
+      { "Cache-Control": "no-store" }
     );
   }
 
   return json(
     catalog,
     200,
-    { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=3600" }
+    { "Cache-Control": "no-store" }
   );
 }
 
