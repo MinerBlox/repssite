@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0a0b">
   <title>Reps Central</title>
   <link rel="icon" href="systemimages/repscentrallogo.png">
   <link rel="shortcut icon" href="systemimages/repscentrallogo.png">
@@ -14,7 +15,8 @@
   <style>
     /* ── RESET & BASE ── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+    html { background: #0a0a0b; color-scheme: dark; }
+    body { font-family: 'DM Sans', sans-serif; min-height: 100vh; background: var(--bg, #0a0a0b); }
     a { text-decoration: none; }
     button { border: none; cursor: pointer; font-family: inherit; background: none; }
 
@@ -340,8 +342,8 @@
     body.light .brand-card-coming::after { background: rgba(255,255,255,0.36); }
     .brand-coming-label { position: relative; z-index: 2; font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700; color: var(--muted); }
 
-    /* ── HIPOBUY CTA ── */
-    #hipobuy-cta { padding: 64px 40px; max-width: 1300px; margin: 0 auto; }
+    /* ── KAKOBUY CTA ── */
+    #kakobuy-cta { padding: 64px 40px; max-width: 1300px; margin: 0 auto; }
     .cta-box {
       border-radius: 16px; padding: 48px; text-align: center; position: relative; overflow: hidden;
       border: 1px solid rgba(77,166,255,0.2);
@@ -474,7 +476,7 @@
       .section-title { font-size: 25px; }
       .brands-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .brand-card { min-height: 135px; padding: 20px 12px; }
-      #hipobuy-cta { width: 100%; padding: 48px 20px; }
+      #kakobuy-cta { width: 100%; padding: 48px 20px; }
       .cta-box { padding: 32px 20px; }
       .cta-title { font-size: 28px; }
       footer { width: 100%; padding: 32px 20px; }
@@ -657,6 +659,7 @@
     .loading-ticker-label { animation: none; }
   }
 </style>
+  <link rel="stylesheet" href="/site-legal-links.css">
 </head>
 <body class="dark">
 
@@ -679,8 +682,8 @@
 
   <!-- BANNER -->
   <div id="banner">
-    HipoBuy - The cheapest, best and most reliable Chinese agent.&nbsp;
-    <a href="https://hipobuy.com/register?inviteCode=QTYP3P8P5" target="_blank" rel="noopener noreferrer">Sign up today and get up to 40% off your shipping fee →</a>
+    KakoBuy - The cheapest, best and most reliable Chinese agent.&nbsp;
+    <a href="https://ikako.vip/r/dt3b3" target="_blank" rel="noopener noreferrer">Sign up today and get up to $15 off your shipping fee →</a>
   </div>
 
   <!-- NAV -->
@@ -883,8 +886,8 @@
 
   <hr class="divider">
 
-  <!-- HIPOBUY CTA -->
-  <div id="hipobuy-cta">
+  <!-- KAKOBUY CTA -->
+  <div id="kakobuy-cta">
     <div class="cta-box">
       <div class="cta-glow"></div>
       <div class="cta-inner">
@@ -892,9 +895,9 @@
           <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           Exclusive Offer
         </div>
-        <h2 class="cta-title">Save up to 40% on shipping</h2>
-        <p class="cta-sub">Sign up to HipoBuy using our exclusive link and unlock massive discounts on every shipment.</p>
-        <a href="https://hipobuy.com/register?inviteCode=QTYP3P8P5" target="_blank" rel="noopener noreferrer" class="cta-btn">Sign up to HipoBuy — it's free →</a>
+        <h2 class="cta-title">$15 off shipping + <span style="color:#4da6ff">$400 coupons</span></h2>
+        <p class="cta-sub">Sign up to KakoBuy using our exclusive link and unlock $15 off shipping + $400 coupons.</p>
+        <a href="https://ikako.vip/r/dt3b3" target="_blank" rel="noopener noreferrer" class="cta-btn">Sign up to KakoBuy — it's free →</a>
       </div>
     </div>
   </div>
@@ -918,9 +921,9 @@
         <p class="footer-desc">We are not affiliated with Weidian, Taobao, 1688, Tmall, or any other shopping platform. This site is informational and helps buyers navigate Chinese e-commerce. All trademarks, logos, and brand names are the property of their respective owners.</p>
       </div>
       <div class="footer-links">
-        <a href="#">Legal</a>
+        <span class="site-legal-links"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></span>
         <a href="https://discord.gg/3zzVWQcN36" target="_blank" rel="noopener noreferrer">Discord</a>
-        <a href="https://hipobuy.com/register?inviteCode=QTYP3P8P5" target="_blank" rel="noopener noreferrer">HipoBuy</a>
+        <a href="https://ikako.vip/r/dt3b3" target="_blank" rel="noopener noreferrer">KakoBuy</a>
       </div>
     </div>
     <div class="footer-copy">© 2026 repscentral. All rights reserved.</div>
@@ -930,7 +933,7 @@
 
 <script>
 /* ── DATA ── */
-const HIPOBUY_LINK = "https://hipobuy.com/register?inviteCode=QTYP3P8P5";
+const KAKOBUY_LINK = "https://ikako.vip/r/dt3b3";
 const DISCORD_LINK = "https://discord.gg/3zzVWQcN36";
 
 const sellers = [
@@ -943,7 +946,7 @@ const sellers = [
 ];
 
 const tools = [
-  { id: "t1", icon: "🛒", name: "HipoBuy Agent", desc: "Register on HipoBuy and get up to 40% off your shipping fee.", featured: true, badge: "Recommended", cta: "Register Now", ctaPrimary: true, href: HIPOBUY_LINK },
+  { id: "t1", icon: "🛒", name: "KakoBuy Agent", desc: "Register on KakoBuy and get $15 off shipping + $400 coupons.", featured: true, badge: "Recommended", cta: "Register Now", ctaPrimary: true, href: KAKOBUY_LINK },
   { id: "t4", icon: "🔗", name: "Link Converter", desc: "Convert links from multiple platforms instantly.", featured: false, cta: "Open", ctaPrimary: false, href: "link-converter.html" },
   { id: "t5", icon: "◎", name: "QC Viewer", desc: "View real quality-check photos before buying.", featured: false, cta: "View QCs", ctaPrimary: false, href: "quality-checks.html" },
   { id: "t6", icon: "▶", name: "Full Tutorial", desc: "Open the complete step-by-step guide to buying and shipping your haul.", featured: false, cta: "Open Tutorial", ctaPrimary: false, href: "#", onclick: "openTutorial(); return false;" },
@@ -954,6 +957,10 @@ const tools = [
 let theme = localStorage.getItem("rc-theme") || "dark";
 function applyTheme() {
   document.body.className = theme;
+  const background = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+  document.documentElement.style.backgroundColor = background;
+  document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+  document.querySelector('meta[name="theme-color"]').content = background;
   const label = document.getElementById("theme-label");
   const icon = document.getElementById("theme-icon");
   if (label) label.textContent = theme === "dark" ? "Light" : "Dark";
@@ -1105,6 +1112,13 @@ function unwrapAgentLink(rawInput) {
   return current;
 }
 
+function buildKakoBuyLink(platform, id) {
+  const raw = platform === "weidian" ? "https://weidian.com/item.html?itemID=" + id :
+    platform === "taobao" ? "https://item.taobao.com/item.htm?id=" + id :
+    "https://detail.1688.com/offer/" + id + ".html";
+  return "https://kakobuy.com/item/details?url=" + encodeURIComponent(raw) + "&affcode=dt3b3";
+}
+
 function convertLinkValue(rawInput) {
   const cleanedInput = (rawInput || "").trim();
   if (!cleanedInput) return { ok: false, reason: "Paste a link first." };
@@ -1121,48 +1135,47 @@ function convertLinkValue(rawInput) {
   const path = url.pathname;
 
   if (hostMatches(host, "hipobuy.com")) {
-    if (/\/product\/(weidian|taobao|1688)\/\d+/i.test(path)) {
-      return { ok: true, link: url.toString(), platform: path.split("/")[2] };
+      const match = path.match(/^\/product\/(weidian|taobao|1688)\/(\d{1,30})\/?$/i);
+      if (match) return { ok: true, link: buildKakoBuyLink(match[1].toLowerCase(), match[2]), platform: match[1].toLowerCase() };
+      return { ok: false, reason: "Paste a direct product link from your previous agent." };
     }
-    return { ok: false, reason: "This is already a HipoBuy link, but it is not in a direct product format I can normalize safely." };
-  }
 
   if (hostMatches(host, "weidian.com") || hostMatches(host, "youshop10.com")) {
     const id = url.searchParams.get("itemID") || url.searchParams.get("itemId") || url.searchParams.get("id");
-    if (validProductId(id)) return { ok: true, link: `https://hipobuy.com/product/weidian/${id}`, platform: "weidian" };
+    if (validProductId(id)) return { ok: true, link: buildKakoBuyLink("weidian", id), platform: "weidian" };
   }
 
   if (hostMatches(host, "taobao.com") || hostMatches(host, "tmall.com")) {
     const id = url.searchParams.get("id");
-    if (validProductId(id)) return { ok: true, link: `https://hipobuy.com/product/taobao/${id}`, platform: "taobao" };
+    if (validProductId(id)) return { ok: true, link: buildKakoBuyLink("taobao", id), platform: "taobao" };
   }
 
   if (hostMatches(host, "1688.com") || hostMatches(host, "alibaba.com")) {
     const id = extract1688Id(url.toString());
-    if (validProductId(id)) return { ok: true, link: `https://hipobuy.com/product/1688/${id}`, platform: "1688" };
+    if (validProductId(id)) return { ok: true, link: buildKakoBuyLink("1688", id), platform: "1688" };
   }
 
   if (hostMatches(host, "cnfans.com")) {
     const id = url.searchParams.get("id") || url.searchParams.get("spuNo");
     const platform = normalizePlatform(url.searchParams.get("shop_type") || url.searchParams.get("platform"));
-    if (validProductId(id) && platform) return { ok: true, link: `https://hipobuy.com/product/${platform}/${id}`, platform };
+    if (validProductId(id) && platform) return { ok: true, link: buildKakoBuyLink(platform, id), platform };
   }
 
   if (hostMatches(host, "mulebuy.com")) {
     const id = url.searchParams.get("id");
     const platform = normalizePlatform(url.searchParams.get("platform"));
-    if (validProductId(id) && platform) return { ok: true, link: `https://hipobuy.com/product/${platform}/${id}`, platform };
+    if (validProductId(id) && platform) return { ok: true, link: buildKakoBuyLink(platform, id), platform };
   }
 
   if (hostMatches(host, "acbuy.com")) {
     const id = url.searchParams.get("id");
     const platform = normalizePlatform(url.searchParams.get("source"));
-    if (validProductId(id) && platform) return { ok: true, link: `https://hipobuy.com/product/${platform}/${id}`, platform };
+    if (validProductId(id) && platform) return { ok: true, link: buildKakoBuyLink(platform, id), platform };
   }
 
   if (hostMatches(host, "oopbuy.com")) {
     const match = path.match(/\/product\/(weidian|taobao|1688)\/(\d+)/i);
-    if (match) return { ok: true, link: `https://hipobuy.com/product/${match[1].toLowerCase()}/${match[2]}`, platform: match[1].toLowerCase() };
+    if (match) return { ok: true, link: buildKakoBuyLink(match[1].toLowerCase(), match[2]), platform: match[1].toLowerCase() };
   }
 
   if (hostMatches(host, "pandabuy.com") || hostMatches(host, "kakobuy.com") || hostMatches(host, "hoobuy.com") || hostMatches(host, "lovegobuy.com") || hostMatches(host, "orientdig.com") || hostMatches(host, "allchinabuy.com") || hostMatches(host, "superbuy.com") || hostMatches(host, "cssbuy.com")) {
@@ -1178,7 +1191,7 @@ function convertLinkValue(rawInput) {
   return { ok: false, reason: "I could not read a supported item ID from that link. Try the original Weidian, Taobao or 1688 product URL instead of a shortened or heavily wrapped agent link." };
 }
 
-function convertToHipoBuy() {
+function convertToKakoBuy() {
   const input = document.getElementById("converter-input").value;
   const output = document.getElementById("converter-output");
   const status = document.getElementById("converter-status");
@@ -1191,7 +1204,7 @@ function convertToHipoBuy() {
   }
 
   output.value = result.link;
-  status.innerHTML = `<strong>Converted:</strong> detected ${result.platform} and built a HipoBuy-ready link.`;
+  status.innerHTML = `<strong>Converted:</strong> detected ${result.platform} and built a KakoBuy-ready link.`;
 }
 
 async function copyConvertedLink() {
@@ -1203,7 +1216,7 @@ async function copyConvertedLink() {
   }
   try {
     await navigator.clipboard.writeText(output);
-    status.innerHTML = `<strong>Copied:</strong> your HipoBuy link is now on the clipboard.`;
+    status.innerHTML = `<strong>Copied:</strong> your KakoBuy link is now on the clipboard.`;
   } catch (error) {
     status.innerHTML = `<strong>Copy failed:</strong> try copying from the output box manually.`;
   }
@@ -1286,12 +1299,12 @@ function renderModal() {
   if (modalStep === "intro") {
     content.innerHTML = `
       <div style="text-align:center;margin-bottom:20px">
-        <div class="modal-intro-badge">✦ REPSCENTRAL x HIPOBUY</div>
-        <h2 class="modal-title">BRINGING YOU <span>35% OFF</span> SHIPPING</h2>
+        <div class="modal-intro-badge">✦ REPSCENTRAL x KAKOBUY</div>
+        <h2 class="modal-title">GET <span>$15 OFF</span> SHIPPING + <span>$400 COUPONS</span></h2>
         <p class="modal-sub">in 3 simple steps...</p>
       </div>
       <div class="intro-steps">
-        ${[["🦛","SIGN UP TO HIPOBUY"],["🛒","BROWSE SPREADSHEET"],["📦","SHIP YOUR HAUL!"]].map(([emoji,label],i)=>`
+        ${[["🛍️","SIGN UP TO KAKOBUY"],["🛒","BROWSE SPREADSHEET"],["📦","SHIP YOUR HAUL!"]].map(([emoji,label],i)=>`
           <div class="intro-step" style="animation-delay:${i*0.08}s">
             <div class="intro-step-emoji">${emoji}</div>
             <div class="intro-step-label">${label}</div>
@@ -1313,16 +1326,7 @@ function renderModal() {
       <button class="modal-dismiss" onclick="window.location.href='spreadsheet.html'">Skip to spreadsheet
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
-      <div class="modal-counter">
-        <div>
-          <div class="counter-label">Trusted by 1M+ users</div>
-          <div style="display:flex;align-items:baseline;gap:6px">
-            <span class="counter-number" id="modal-counter-num">${counterVal.toLocaleString()}</span>
-            <span class="counter-sub">people already signed up</span>
-          </div>
-        </div>
-        <div class="counter-live"><span class="live-dot"></span>LIVE</div>
-      </div>
+      <div class="modal-counter"><div><div class="counter-label">KakoBuy welcome offer</div><div class="counter-number">$15 off shipping</div><div class="counter-sub">+ <span style="color:#4da6ff;font-weight:700">$400 coupons</span> · offer terms apply</div></div></div>
     `;
   } else if (modalStep === "step1") {
     content.innerHTML = `
@@ -1339,13 +1343,13 @@ function renderModal() {
           <span class="progress-label">1 / 6</span>
         </div>
         <div class="step-badge">STEP 1</div>
-        <h2 class="step-title">First, sign up to HipoBuy.</h2>
-        <a href="${HIPOBUY_LINK}" target="_blank" rel="noopener noreferrer" class="step-link">
+        <h2 class="step-title">First, sign up to KakoBuy.</h2>
+        <a href="${KAKOBUY_LINK}" target="_blank" rel="noopener noreferrer" class="step-link">
           <div class="step-link-left">
-            <span style="font-size:20px">🦛</span>
+            <span style="font-size:20px">🛍️</span>
             <div>
-              <div class="title">SIGN UP TO HIPOBUY</div>
-              <div class="sub">(includes 35% off shipping coupons)</div>
+              <div class="title">SIGN UP TO KAKOBUY</div>
+              <div class="sub">(includes $15 off shipping + $400 coupons)</div>
             </div>
           </div>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.8"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -1376,7 +1380,7 @@ function renderModal() {
         <div class="step-badge">STEP 2</div>
         <h2 class="step-title">Watch the quick tutorial.</h2>
         <div class="yt-embed">
-          <iframe src="https://www.youtube.com/embed/XsZZQPKLChY" title="HipoBuy Tutorial"
+          <iframe src="https://www.youtube.com/embed/XsZZQPKLChY" title="Previous agent tutorial (temporary)"
             allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
         </div>
         <div class="checkbox-row" onclick="checkStep2(${!step2Done})">

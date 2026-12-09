@@ -11,10 +11,10 @@ CRITICAL RULES:
 
 const REPSCENTRAL_KNOWLEDGE = `
 RepsCentral knowledge:
-- RepsCentral recommends HipoBuy as the best agent right now.
-- HipoBuy invite link: https://hipobuy.com/register?inviteCode=QTYP3P8P5
-- HipoBuy gives 25% off shipping with the invite link.
-- HipoBuy is recommended because it gives the discount, has solid item handling, and makes it easy to request help/refunds if something goes wrong.
+- RepsCentral recommends KakoBuy as the best agent right now.
+- KakoBuy invite link: https://ikako.vip/r/dt3b3
+- KakoBuy gives $15 off shipping + $400 coupons with the invite link (subject to offer terms).
+- KakoBuy is recommended because it gives the discount, and users should check its current item handling, help and refund policies.
 - RepsCentral helps users browse fashion finds, check item photos, use product links, estimate shipping and navigate the site.
 
 RepsCentral official links:
@@ -40,7 +40,7 @@ General advice:
 - Remove shoeboxes and bulky packaging to save weight where appropriate.
 - Rehearse parcel to find estimated weight and volume before paying shipping.
 - Exact shipping cost is not known until items arrive and the user tries to ship. You can only estimate before then.
-- Save money by using the HipoBuy invite link, joining HipoBuy events/coupons, rehearsing haul, removing boxes, and avoiding peak shipping seasons like Christmas.
+- Save money by using the KakoBuy invite link, joining KakoBuy events/coupons, rehearsing haul, removing boxes, and avoiding peak shipping seasons like Christmas.
 - If another agent seems cheaper, explain that price is not the only factor; reliability, item handling, refunds, support and QC/photo quality also matter.
 - Missing spreadsheet photo checks: tell users to stay patient because RepsCentral is working on it.
 - For most recent video links: tell users to comment, or check the spreadsheet if they cannot wait.
@@ -64,7 +64,7 @@ const ALLOWED_TOPIC_TERMS = [
   "qc", "qcs", "quality check", "quality checks", "stitching", "logo", "shape", "colour", "color",
   "retail", "reference", "batch", "batches", "polyester",
 
-  "agent", "agents", "hipobuy", "shipping", "ship", "haul", "kg", "parcel", "package", "packaging",
+  "agent", "agents", "kakobuy", "shipping", "ship", "haul", "kg", "parcel", "package", "packaging",
   "shoebox", "shoeboxes", "rehearse", "rehearsal", "coupon", "coupons", "safe", "safety",
   "refund", "refunds", "import",
 
@@ -145,11 +145,11 @@ function localAnswer(message) {
   }
 
   if ((text.includes("best") || text.includes("recommend") || text.includes("which")) && text.includes("agent")) {
-    return "**HipoBuy** is the agent RepsCentral recommends right now! 🐼 Use our link for **25% off shipping** standard: https://hipobuy.com/register?inviteCode=QTYP3P8P5";
+    return "**KakoBuy** is the agent RepsCentral recommends right now! 🐼 Use our link for **$15 off shipping + $400 coupons**: https://ikako.vip/r/dt3b3";
   }
 
-  if (text.includes("hipobuy") && (text.includes("why") || text.includes("good") || text.includes("use"))) {
-    return "HipoBuy is the go-to because you get **25% off shipping** using our invite link, their item handling is super clean, and refunds/support are seamless if a seller sends a bad batch! 🔥";
+  if (text.includes("kakobuy") && (text.includes("why") || text.includes("good") || text.includes("use"))) {
+    return "KakoBuy is the go-to because you get **$15 off shipping + $400 coupons** using our invite link, check their current item handling, refund and support policies before ordering. 🔥";
   }
 
   if (

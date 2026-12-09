@@ -2,52 +2,86 @@ name: Build Product Cache
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Catalogue export to run
+        type: choice
+        options: [video, spreadsheet, interactions, playback, all, migrate-dry-run, migrate-apply]
+        default: video
   schedule:
-    # Firestore free quota resets around midnight Pacific time.
-    # Run at 00:02 Pacific year-round (07:02 UTC during PDT, 08:02 UTC during PST).
-    - cron: "2 7 * * *"
-    - cron: "2 8 * * *"
+    - cron: "17 0 * * *"
+      timezone: "America/Los_Angeles"
 
 permissions:
   contents: read
 
+concurrency:
+  group: product-cache-build
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Check Pacific midnight
-        id: midnight
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$(TZ=America/Los_Angeles date +%H)" = "00" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Checkout
-        if: steps.midnight.outputs.run == 'true'
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        if: steps.midnight.outputs.run == 'true'
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-
       - name: Install cache dependencies
-        if: steps.midnight.outputs.run == 'true'
         run: npm install --no-save firebase-admin @aws-sdk/client-s3
-
-      - name: Export Firestore catalog to R2
-        if: steps.midnight.outputs.run == 'true'
+      - name: Validate and scan KakoBuy migration
+        if: inputs.target == 'migrate-dry-run' || inputs.target == 'migrate-apply'
         env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          node scripts/migrate-kakobuy.mjs test
+          node scripts/migrate-kakobuy.mjs scan
+      - name: Upload migration backup before any writes
+        if: inputs.target == 'migrate-dry-run' || inputs.target == 'migrate-apply'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kakobuy-migration-backup
+          path: migration-plan.json
+          if-no-files-found: error
+      - name: Apply verified migration with BulkWriter
+        if: inputs.target == 'migrate-apply'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/migrate-kakobuy.mjs apply
+      - name: Upload migration results
+        if: always() && inputs.target == 'migrate-apply'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kakobuy-migration-results
+          path: migration-results.json
+          if-no-files-found: warn
+      - name: Export Firestore catalogues to R2
+        if: inputs.target != 'migrate-dry-run' && inputs.target != 'migrate-apply'
+        env:
+          CATALOG_TARGET: ${{ inputs.target || 'all' }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
         run: node scripts/build-product-cache.mjs
+      - name: Warm playback on preview
+        if: github.event_name == 'workflow_dispatch' && github.ref_name == 'dev' && (inputs.target == 'playback' || inputs.target == 'all')
+        env:
+          PLAYBACK_ORIGIN: https://dev.repscentral.pages.dev
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: node scripts/warm-video-playback.mjs
+      - name: Rebuild both product caches after successful migration
+        if: inputs.target == 'migrate-apply'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          CATALOG_TARGET=spreadsheet node scripts/build-product-cache.mjs
+          CATALOG_TARGET=video node scripts/build-product-cache.mjs
