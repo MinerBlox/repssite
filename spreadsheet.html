@@ -1100,10 +1100,8 @@ try {
 } catch {
   // Private browsing/storage restrictions: allow the spreadsheet to load normally.
 }
-if (showSignupPopup) {
-  renderModal();
-  experimentOverlay.style.display = "flex";
-}
+// Restore pre-merge spreadsheet behaviour: no automatic tutorial popup.
+// The Tutorial navigation link remains available.
 </script>
   <script src="image-performance.js?v=2026-08-13-1" defer></script>
   <script type="module" src="firebase-products.js?v=2026-11-22-mobile-grid"></script>
