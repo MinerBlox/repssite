@@ -72,24 +72,40 @@ $("apply").onclick=async()=>{
  if(!confirm("Apply "+plan.length+" document updates to the shared live Firestore database?"))return;
  busy=true;controls();let done=0,skipped=0;const errors=[];
  try{
-  for(const entry of plan){
-   if(!isAdmin())throw new Error("Admin session ended.");
-   try{
-    const changed=await runTransaction(db,async transaction=>{
-     const ref=doc(db,entry.source,entry.id),snap=await transaction.get(ref);
-     if(!snap.exists())return false;
-     const data=snap.data(),patch={};
-     if(isVideo(entry.source)){
-      if(!Array.isArray(data.items))return false;
-      const items=data.items.map(item=>item&&typeof item==="object"?{...item}:item);
-      for(const change of entry.changes){const item=items[change.index];if(!item||(item.id??null)!==change.itemId||item[change.field]!==change.before)return false;item[change.field]=change.after;}
-      patch.items=items;
-     }else{for(const change of entry.changes){if(data[change.field]!==change.before)return false;patch[change.field]=change.after;}}
-     transaction.update(ref,{...patch,updatedAt:serverTimestamp()});return true;
-    });
-    if(changed)done++;else skipped++;
-   }catch(err){errors.push({source:entry.source,id:entry.id,error:err.message});}
-   status("Processed "+(done+skipped+errors.length)+" / "+plan.length+" documents.");
+  // Bounded parallel transactions preserve per-document compare-and-set safety.
+  // Firestore web SDK transactions cannot safely write without reading first.
+  const queue=plan.slice(), total=queue.length, concurrency=24;
+  let cursor=0, fatal=null;
+  async function worker(){
+   while(!fatal && cursor<total){
+    if(!isAdmin()){fatal=new Error("Admin session ended.");break;}
+    const entry=queue[cursor++];
+    try{
+     const changed=await runTransaction(db,async transaction=>{
+      const ref=doc(db,entry.source,entry.id),snap=await transaction.get(ref);
+      if(!snap.exists())return false;
+      const data=snap.data(),patch={};
+      if(isVideo(entry.source)){
+       if(!Array.isArray(data.items))return false;
+       const items=data.items.map(item=>item&&typeof item==="object"?{...item}:item);
+       for(const change of entry.changes){const item=items[change.index];if(!item||(item.id??null)!==change.itemId||item[change.field]!==change.before)return false;item[change.field]=change.after;}
+       patch.items=items;
+      }else{for(const change of entry.changes){if(data[change.field]!==change.before)return false;patch[change.field]=change.after;}}
+      transaction.update(ref,{...patch,updatedAt:serverTimestamp()});return true;
+     },{maxAttempts:3});
+     if(changed)done++;else skipped++;
+    }catch(err){
+     errors.push({source:entry.source,id:entry.id,error:err.message});
+     if(/resource-exhausted|permission-denied|unauthenticated/i.test(String(err.code||"")+" "+err.message))fatal=err;
+    }
+    const processed=done+skipped+errors.length;
+    status("Processed "+processed+" / "+total+" documents ("+(processed/total*100).toFixed(1)+"%). Updated: "+done+" · Skipped: "+skipped+" · Failed: "+errors.length);
+   }
+  }
+  await Promise.all(Array.from({length:Math.min(concurrency,total)},()=>worker()));
+  if(fatal){
+   $("report").textContent=JSON.stringify({updated:done,skipped,errors,notAttempted:total-cursor},null,2);
+   throw new Error("Migration paused: "+fatal.message+". Re-scan before resuming.");
   }
   let cache="";
   try{const token=await auth.currentUser.getIdToken();const response=await fetch("/api/videos-feed",{method:"POST",headers:{Authorization:"Bearer "+token}});if(!response.ok)throw new Error("HTTP "+response.status);cache=" Video feed invalidated.";}catch(err){cache=" Video feed invalidation failed: "+err.message;}
