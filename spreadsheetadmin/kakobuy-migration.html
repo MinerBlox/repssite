@@ -34,7 +34,7 @@ function convert(value){
   if(!match)return null;
   const platform=match[1].toLowerCase(),id=match[2];
   const raw=platform==="weidian"?"https://weidian.com/item.html?itemID="+id:platform==="taobao"?"https://item.taobao.com/item.htm?id="+id:"https://detail.1688.com/offer/"+id+".html";
-  return "https://kakobuy.com/item/details?url="+encodeURIComponent(raw)+"&affcode=dt3b3";
+  return "https://item2.kakobuy.com/item/details?url="+encodeURIComponent(raw)+"&affcode=dt3b3";
 }
 const isVideo=source=>source==="videos"||source==="videoDrafts";
 function findChanges(source,data){
