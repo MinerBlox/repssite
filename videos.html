@@ -40,6 +40,18 @@
     .eyebrow { width: max-content; margin-bottom: 14px; padding: 6px 10px; border: 1px solid rgba(77,166,255,0.28); border-radius: 999px; background: rgba(77,166,255,0.12); color: var(--blue); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
     .page-title { font-family: 'Syne', sans-serif; font-family: 'Syne', sans-serif; font-weight: 800; font-size: clamp(34px, 6vw, 58px); line-height: 0.95; letter-spacing: -1.2px; margin-bottom: 10px; }
     .hero-copy { max-width: 520px; color: var(--muted); font-size: 15px; line-height: 1.7; }
+    .video-search { margin: 0 0 22px; display: grid; gap: 8px; }
+    .video-search-field { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--muted); transition: border-color .15s; }
+    .video-search-field:focus-within { border-color: var(--blue); }
+    .video-search-field > svg { flex: none; }
+    .video-search-field input { min-width: 0; flex: 1; padding: 13px 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
+    .video-search-field input::placeholder { color: var(--muted); opacity: 1; }
+    .video-search-field input::-webkit-search-cancel-button { display: none; }
+    .video-search-clear { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 8px; color: var(--muted); font-size: 24px; }
+    .video-search-clear:hover { background: var(--surface2); color: var(--text); }
+    .video-search-clear[hidden], .video-search-status[hidden], .video-grid--public .video-tile[hidden] { display: none !important; }
+    .video-search-status { color: var(--muted); font-size: 13px; }
+    @media (max-width: 700px) { .video-search { margin-bottom: 16px; } .video-search-field { min-height: 48px; padding: 0 12px; gap: 9px; } }
     html:has(.video-details[open]) { overflow: hidden; overscroll-behavior: none; }
     .video-details {
       --player-height: min(calc(100dvh - 62px), 720px);
@@ -328,6 +340,14 @@
         </div>
         <p class="hero-copy">Find the exact items from each TikTok video. Open a video, then jump straight to every linked item.</p>
       </section>
+      <div class="video-search" role="search" aria-label="Search videos">
+        <div class="video-search-field">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+          <input id="video-search-input" type="search" aria-label="Search videos by title, caption, item or date" aria-controls="video-grid" placeholder="Search videos, items, dates..." autocomplete="off" />
+          <button type="button" class="video-search-clear" id="video-search-clear" aria-label="Clear video search" hidden>×</button>
+        </div>
+        <p id="video-search-status" class="video-search-status" role="status" aria-live="polite" hidden></p>
+      </div>
       <section class="video-grid video-grid--public" id="video-grid" aria-label="Videos"><p class="video-grid-message">Loading videos…</p></section>
       <dialog class="video-details" id="video-details" aria-labelledby="details-title">
         <form class="details-close" method="dialog">
@@ -436,6 +456,6 @@
     });
   </script>
 
-  <script type="module" src="/videos-page.js?v=video-mobile-controls"></script>
+  <script type="module" src="/videos-page.js?v=2026-12-10-video-search"></script>
 </body>
 </html>
