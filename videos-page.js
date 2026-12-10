@@ -1,4 +1,5 @@
 import "/site-analytics.js?v=2026-07-07-videos-firestore";
+import { videoSearchText, matchesVideoSearch } from "/lib/video-search.mjs?v=1";
 import { assetUrl, fetchVideoMetadata, gridMessage, linkedItems, renderVideoGrid, sortVideos, tiktokUrl } from "/video-grid.js?v=slides-audio";
 
 import { createNativePlayer, createSlideshow, createTikTokPlayer, preloadSlideshow } from "/native-video-player.js?v=smooth-progress";
@@ -22,6 +23,26 @@ const list = get("details-items");
 const defaultAvatar = "/systemimages/repscentrallogo.png";
 const maxProducts = 50;
 let videosById = new Map();
+let videoSearchIndex = new Map();
+const searchInput = get("video-search-input");
+const searchClear = get("video-search-clear");
+const searchStatus = get("video-search-status");
+
+function applyVideoSearch() {
+  const query = searchInput.value.trim();
+  searchClear.hidden = !searchInput.value;
+  if (!videosLoaded) return;
+  let count = 0;
+  for (const tile of grid.querySelectorAll("[data-video-id]")) {
+    const match = !query || matchesVideoSearch(videoSearchIndex.get(tile.dataset.videoId) || "", query);
+    tile.hidden = !match;
+    if (match) count++;
+  }
+  searchStatus.hidden = !query;
+  searchStatus.textContent = count ? `${count} matching video${count === 1 ? "" : "s"}` : "No videos match your search. Try another item, title or date.";
+}
+searchInput.addEventListener("input", applyVideoSearch);
+searchClear.addEventListener("click", () => { searchInput.value = ""; applyVideoSearch(); searchInput.focus(); });
 let detail = null;
 let activePlayer = null;
 let ratesPromise;
@@ -485,7 +506,7 @@ function openVideo(video, initialCover = "") {
 }
 
 function syncVideoFromUrl() {
-  if (!videosLoaded) return;
+  if (!videosLoaded || get("modal-overlay")?.style.display === "flex") return;
   const id = linkedVideoId();
   const video = id && videosById.get(id);
   if (video) {
@@ -496,6 +517,7 @@ function syncVideoFromUrl() {
 }
 
 window.addEventListener("popstate", syncVideoFromUrl);
+document.addEventListener("rc-tutorial-closed", syncVideoFromUrl);
 
 grid.addEventListener("click", event => {
   const tile = event.target.closest("[data-video-id]");
@@ -569,6 +591,7 @@ async function loadVideoFeed() {
     lastFeed = encoded;
     const videos = sortVideos(data.videos);
     videosById = new Map(videos.map(video => [video.id, video]));
+    videoSearchIndex = new Map(videos.map(video => [video.id, videoSearchText(video)]));
     if (!videosLoaded && !linkedVideoId() && !navigator.connection?.saveData) {
       const fetchFirstLinks = () => {
         if (!document.hidden) videos.slice(0, 4).forEach(prefetchVideoLink);
@@ -578,6 +601,7 @@ async function loadVideoFeed() {
     }
     videosLoaded = true;
     renderVideoGrid(grid, videos, "No videos have been added yet.", { showTitle: false });
+    applyVideoSearch();
     if (dialog.open) {
       const current = videosById.get(detail?.id);
       if (current) renderDetails(current);
