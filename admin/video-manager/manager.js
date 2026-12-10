@@ -518,7 +518,8 @@ async function checkTikTokNow() {
     const messages = [];
     if (result.seeded) messages.push("Existing TikTok uploads recorded.");
     if (result.imported) messages.push(result.imported + " new post(s) awaiting confirmation.");
-    if (result.pending) messages.push(result.pending + " pending. Check again to retry.");
+    if (result.pending) messages.push(result.pending + " pending. " + (result.pendingReason || "Check again to retry."));
+    if (result.duplicates) messages.push(result.duplicates + " already imported.");
     if (!result.feedAvailable) messages.push("TikTok’s public embed feed was unavailable.");
     if (!response.ok && !messages.length) throw new Error("TikTok check could not finish.");
     setStatus("check-tiktok-status", messages.join(" ") || "No new TikTok uploads found.", !response.ok);
