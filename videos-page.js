@@ -2,7 +2,7 @@ import "/site-analytics.js?v=2026-07-07-videos-firestore";
 import { videoSearchText, matchesVideoSearch } from "/lib/video-search.mjs?v=1";
 import { assetUrl, fetchVideoMetadata, gridMessage, linkedItems, renderVideoGrid, sortVideos, tiktokUrl } from "/video-grid.js?v=slides-audio";
 
-import { createNativePlayer, createSlideshow, createTikTokPlayer, preloadSlideshow } from "/native-video-player.js?v=smooth-progress";
+import { createNativePlayer, createSlideshow, createTikTokPlayer, preloadSlideshow } from "/native-video-player.js?v=inline-playback-20261212";
 import { forgetTikTokMedia, lookupSharedTikTokMedia, lookupTikTokMedia, mediaCacheKey, readSharedTikTokMedia, readTikTokMedia } from "/tiktok-playback-cache.js?v=slides-audio";
 
 const get = id => document.getElementById(id);
@@ -10,6 +10,16 @@ const grid = get("video-grid");
 const dialog = get("video-details");
 const priceHelp = get("price-help");
 const mobileVideo = matchMedia("(max-width: 700px)");
+function isMobilePlayback() {
+  return mobileVideo.matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+function sharedLinkNeedsTap() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  const embedded = !ua.includes("Safari/") || /Instagram|FBAN|FBAV|FB_IAB|Snapchat|TikTok|Bytedance|musical_ly|Twitter|MicroMessenger/i.test(ua);
+  return ios && embedded;
+}
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let pageScrollBeforeVideo = null;
 const player = get("details-player");
@@ -370,7 +380,7 @@ async function resolvePlayback(session, key, allowCached) {
 
 async function startPlayback(allowCached = true) {
   const session = detail;
-  if (!session || activePlayer || session.resolution || !dialog.open || !(session.mediaUrl || session.url)) return;
+  if (!session || session.inlineBlocked || activePlayer || session.resolution || !dialog.open || !(session.mediaUrl || session.url)) return;
   const key = !session.mediaUrl && session.url ? mediaCacheKey(session.url) : "";
   const cached = key && allowCached ? readTikTokMedia(key) : null;
   const media = cached || (key ? await resolvePlayback(session, key, allowCached) : null);
@@ -393,6 +403,14 @@ async function startPlayback(allowCached = true) {
     if (restoreFocus) play.focus({ preventScroll: mobileVideo.matches });
   };
 
+  function handleInlineBlocked() {
+    if (detail !== session || !dialog.open) return;
+    session.inlineBlocked = true;
+    stopPlayback();
+    play.hidden = true;
+    setPlayerMessage("This in-app browser forces fullscreen. Open this page in Safari or your browser to watch inline.");
+  }
+
   function handleMediaError() {
     if (detail !== session || !dialog.open) return;
     if (media && key) forgetTikTokMedia(key, media);
@@ -401,7 +419,7 @@ async function startPlayback(allowCached = true) {
       void startPlayback(false);
     } else if (session.slideshow && session.postId) {
       stopPlayback();
-      mount(createTikTokPlayer(session.postId, title, { onEnded: finish, onError: fail, slideshow: true }));
+      mount(createTikTokPlayer(session.postId, title, { onEnded: finish, onError: fail, slideshow: true, inlineOnly: isMobilePlayback() }));
     } else {
       fail();
     }
@@ -427,9 +445,9 @@ async function startPlayback(allowCached = true) {
     }
     mount(createSlideshow(media.images, title, handleMediaError, media.audioUrl));
   } else if (videoUrl) {
-    mount(createNativePlayer(videoUrl, title, handleMediaError, finish));
+    mount(createNativePlayer(videoUrl, title, handleMediaError, finish, { inlineOnly: isMobilePlayback(), onInlineBlocked: handleInlineBlocked }));
   } else if (session.slideshow && session.postId) {
-    mount(createTikTokPlayer(session.postId, title, { onEnded: finish, onError: fail, slideshow: true }));
+    mount(createTikTokPlayer(session.postId, title, { onEnded: finish, onError: fail, slideshow: true, inlineOnly: isMobilePlayback() }));
   } else {
     fail();
   }
@@ -492,7 +510,7 @@ function updateVideoUrl(id, push = false) {
   history[push ? "pushState" : "replaceState"](history.state, "", url);
 }
 
-function openVideo(video, initialCover = "") {
+function openVideo(video, initialCover = "", { fromSharedLink = false } = {}) {
   if (dialog.open && detail?.id === video.id) return;
   if (priceHelp.open) priceHelp.close();
   renderDetails(video, initialCover);
@@ -502,7 +520,7 @@ function openVideo(video, initialCover = "") {
     dialog.showModal();
   }
   dialog.scrollTop = 0;
-  void startPlayback();
+  if (!(fromSharedLink && sharedLinkNeedsTap())) void startPlayback();
 }
 
 function syncVideoFromUrl() {
@@ -510,7 +528,7 @@ function syncVideoFromUrl() {
   const id = linkedVideoId();
   const video = id && videosById.get(id);
   if (video) {
-    openVideo(video);
+    openVideo(video, "", { fromSharedLink: true });
   } else if (dialog.open) {
     dialog.close();
   }

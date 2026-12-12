@@ -111,13 +111,35 @@ function createVolumeControl(media, label, id) {
   return volumeControl;
 }
 
-export function createNativePlayer(url, title, onError, onEnded) {
+export function createNativePlayer(url, title, onError, onEnded, { inlineOnly = false, onInlineBlocked } = {}) {
   const element = playerSurface(title + " video player");
   const video = document.createElement("video");
   video.playsInline = true;
+  video.setAttribute("playsinline", "");
+  video.setAttribute("webkit-playsinline", "");
+  video.controls = false;
+  if (inlineOnly) {
+    video.setAttribute("controlslist", "nofullscreen noremoteplayback");
+    video.disablePictureInPicture = true;
+    video.disableRemotePlayback = true;
+  }
   video.preload = "metadata";
   video.src = url;
   let failed = false;
+  let inlineBlocked = false;
+  function preventNativeFullscreen() {
+    if (!inlineOnly || failed || inlineBlocked) return;
+    inlineBlocked = true;
+    video.pause();
+    try { video.webkitExitFullscreen?.(); } catch {}
+    onInlineBlocked?.();
+  }
+  if (inlineOnly) {
+    video.addEventListener("webkitbeginfullscreen", preventNativeFullscreen);
+    video.addEventListener("webkitpresentationmodechanged", () => {
+      if (video.webkitPresentationMode === "fullscreen") preventNativeFullscreen();
+    });
+  }
   function showMediaError() {
     if (failed || !element.isConnected) return;
     failed = true;
@@ -131,8 +153,9 @@ export function createNativePlayer(url, title, onError, onEnded) {
   video.addEventListener("ended", onEnded, { once: true });
 
   function start() {
+    if (failed || inlineBlocked) return;
     video.play().catch(error => {
-      if (error.name !== "NotAllowedError" || video.muted || !element.isConnected) return;
+      if (failed || inlineBlocked || error.name !== "NotAllowedError" || video.muted || !element.isConnected) return;
       video.muted = true;
       video.play().catch(() => {});
     });
@@ -319,18 +342,19 @@ export function createSlideshow(images, title, onError, audioUrl = "") {
   };
 }
 
-export function createTikTokPlayer(id, title, { onEnded, onError, slideshow = false }) {
+export function createTikTokPlayer(id, title, { onEnded, onError, slideshow = false, inlineOnly = false }) {
   const origin = "https://www.tiktok.com";
   const element = document.createElement("div");
   element.className = "native-player";
   const iframe = document.createElement("iframe");
   iframe.title = title + " on TikTok";
-  iframe.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture";
-  iframe.allowFullscreen = true;
+  iframe.allow = inlineOnly ? "autoplay; fullscreen 'none'; encrypted-media" : "autoplay; fullscreen; encrypted-media; picture-in-picture";
+  iframe.allowFullscreen = !inlineOnly;
   const source = new URL("/player/v1/" + id, origin);
   source.search = new URLSearchParams({
     controls: slideshow ? "1" : "0",
-    autoplay: slideshow ? "0" : "1",
+    autoplay: slideshow || inlineOnly ? "0" : "1",
+    fullscreen_button: inlineOnly ? "0" : "1",
     loop: "0",
     rel: "0"
   });
@@ -346,7 +370,7 @@ export function createTikTokPlayer(id, title, { onEnded, onError, slideshow = fa
     else if (element.requestFullscreen) void element.requestFullscreen().catch(() => {});
   });
   playback.disabled = sound.disabled = true;
-  fullscreen.hidden = !document.fullscreenEnabled;
+  fullscreen.hidden = inlineOnly || !document.fullscreenEnabled;
   const time = document.createElement("span");
   time.className = "native-time";
   const timeline = document.createElement("input");
