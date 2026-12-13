@@ -1,3 +1,36 @@
+const tutorialSteps = [
+  {
+    number: 3,
+    title: "Customise item.",
+    subtext: "Choose size and style under the price.",
+    image: "https://github.com/MinerBlox/repssite/blob/main/systemimages/tutorial/step3.png?raw=true",
+    alt: "Customise item tutorial step"
+  },
+  {
+    number: 4,
+    title: "Add item to cart",
+    subtext: "Fill in information and check out to order item.",
+    image: "https://github.com/MinerBlox/repssite/blob/main/systemimages/tutorial/step4.png?raw=true",
+    alt: "Add item to cart tutorial step"
+  },
+  {
+    number: 5,
+    title: "Check item QCs",
+    subtext: "When the item arrives, check QCs (sorry I had to use another item due to lack of time)",
+    image: "https://github.com/MinerBlox/repssite/blob/main/systemimages/tutorial/step5.png?raw=true",
+    alt: "Check item QCs tutorial step"
+  },
+  {
+    number: 6,
+    title: "Ship items",
+    subtext: "Rehearse haul to save on shipping. Pick cheapest air-freight line.",
+    image: "https://github.com/MinerBlox/repssite/blob/main/systemimages/tutorial/step6.png?raw=true",
+    alt: "Ship items tutorial step"
+  }
+];
+
+const stepTwoImage = "https://github.com/MinerBlox/repssite/blob/main/systemimages/tutorial/step2.png?raw=true";
+
 const KAKOBUY_LINK = "https://ikako.vip/r/dt3b3";
 /* ── MODAL ── */
 let modalStep = "intro";
@@ -68,7 +101,7 @@ function renderModal() {
   const tutorialClose = document.getElementById("tutorial-close-link");
   if (tutorialClose) tutorialClose.hidden = isIntro || isDone;
 
-  box.classList.toggle("wide", modalStep === "step2");
+  box.classList.toggle("wide", /^step[2-6]$/.test(modalStep));
 
   if (modalStep === "intro") {
     content.innerHTML = `
@@ -86,7 +119,7 @@ function renderModal() {
           </div>
         `).join("")}
       </div>
-      <p style="text-align:center;font-size:12px;color:var(--muted);margin-bottom:16px">Still confused? Watch our tutorial.</p>
+      <p style="text-align:center;font-size:12px;color:var(--muted);margin-bottom:16px">Still confused? Follow our tutorial.</p>
       <button class="modal-cta" onclick="goToStep('step1')">
         <div class="modal-cta-left">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -128,42 +161,27 @@ function renderModal() {
           </div>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.8"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </a>
-        <div class="checkbox-row" onclick="checkStep1(${!step1Done})">
-          <div class="checkbox-box ${step1Done ? "checked" : ""}">
-            ${step1Done ? `<svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}
-          </div>
-          <span class="checkbox-label ${step1Done ? "checked" : ""}">I've done this ✓</span>
-        </div>
+        <button type="button" class="done-cta" onclick="goToStep('step2')">Next Step</button>
         <div class="step-progress-note">You're <span>1/6</span> of the way to your future hauls! 🚀</div>
       </div>
     `;
-  } else if (modalStep === "step2") {
+  } else if (/^step[2-6]$/.test(modalStep)) {
+    const number = Number(modalStep.slice(4));
+    const step = number === 2 ? {title:"Browse our spreadsheet",subtext:"Pick an item and open the link in your browser.",image:stepTwoImage,alt:"Browse spreadsheet tutorial step"} : tutorialSteps.find(item => item.number === number);
     content.innerHTML = `
       <div style="animation:rc-fadein 0.4s ease">
-        <div class="progress-bar">
-          <div class="progress-bar-inner">
-            <div class="progress-segment done"></div>
-            <div class="progress-segment done"></div>
-            <div class="progress-segment"></div>
-            <div class="progress-segment"></div>
-            <div class="progress-segment"></div>
-            <div class="progress-segment"></div>
-          </div>
-          <span class="progress-label">2 / 6</span>
+        <div class="progress-bar"><div class="progress-bar-inner">
+          ${Array.from({length:6},(_,i)=>`<div class="progress-segment ${i<number?"done":""}"></div>`).join("")}
+        </div><span class="progress-label">${number} / 6</span></div>
+        <div class="step-badge">STEP ${number}</div>
+        <h2 class="step-title">${step.title}</h2>
+        <p style="margin:-12px 0 14px;color:var(--muted);font-size:13px;line-height:1.45">${step.subtext}</p>
+        <div class="yt-embed" style="background:var(--surface2)"><img src="${step.image}" alt="${step.alt}" style="display:block;width:100%;height:100%;object-fit:contain"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <button type="button" class="done-cta" style="background:var(--surface2);color:var(--text);box-shadow:none;border:1px solid var(--border)" onclick="goToStep('step${number-1}')">Previous Step</button>
+          <button type="button" class="done-cta" onclick="goToStep('${number===6?"done":"step"+(number+1)}')">Next Step</button>
         </div>
-        <div class="step-badge">STEP 2</div>
-        <h2 class="step-title">Watch the quick tutorial.</h2>
-        <div class="yt-embed">
-          <iframe src="https://www.youtube.com/embed/XsZZQPKLChY" title="Previous agent tutorial (temporary)"
-            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-        </div>
-        <div class="checkbox-row" onclick="checkStep2(${!step2Done})">
-          <div class="checkbox-box ${step2Done ? "checked" : ""}">
-            ${step2Done ? `<svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ""}
-          </div>
-          <span class="checkbox-label ${step2Done ? "checked" : ""}">I've done this ✓</span>
-        </div>
-        <div class="step-progress-note">You're <span>2/6</span> of the way to your future hauls! 🔥</div>
+        <div class="step-progress-note">You're <span>${number}/6</span> of the way to your future hauls!</div>
       </div>
     `;
   } else if (modalStep === "done") {
