@@ -93,6 +93,11 @@ export function initPublishingPanel(auth) {
           } catch {}
         }
         if (target.error) row.append(element("span", target.error, "hint"));
+        if (["queued", "submitted"].includes(target.status) && target.nextAt > Date.now()) {
+          row.append(element("span", "Next check after " + new Date(target.nextAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), "hint"));
+        } else if (target.status === "queued" && !target.error) {
+          row.append(element("span", "Waiting for the next publishing check.", "hint"));
+        }
         if (target.retryable) {
           const retry = element("button", "Retry", "btn");
           retry.type = "button";
@@ -112,23 +117,33 @@ export function initPublishingPanel(auth) {
     busy = true;
     if (!quiet) status.textContent = "Checking publishing…";
     try {
-      const response = await fetchWithoutRedirect("/api/tiktok-publishing" + (withAccounts ? "?accounts=1" : ""), {
-        method: body ? "POST" : "GET",
-        headers: { Authorization: "Bearer " + await admin.getIdToken(), ...(body ? { "Content-Type": "application/json" } : {}) },
-        body: body ? JSON.stringify(body) : undefined
-      });
-      const data = await response.json();
-      if (auth.currentUser !== admin) return;
-      if (!response.ok) throw new Error(data.error || "Couldn’t check publishing.");
-      snapshot = data;
-      if (data.connections) connections = data.connections;
-      render();
+      let data, processed = 0;
+      // Separate requests give each batch a fresh Worker time/subrequest budget.
+      // Only continue when the server reports progress and more due work.
+      for (let pass = 0; pass < 10; pass++) {
+        const response = await fetchWithoutRedirect("/api/tiktok-publishing" + (withAccounts ? "?accounts=1" : ""), {
+          method: body ? "POST" : "GET",
+          headers: { Authorization: "Bearer " + await admin.getIdToken(), ...(body ? { "Content-Type": "application/json" } : {}) },
+          body: body ? JSON.stringify(body) : undefined
+        });
+        data = await response.json();
+        if (auth.currentUser !== admin) return;
+        if (!response.ok) throw new Error(data.error || "Couldn’t check publishing.");
+        snapshot = data;
+        if (data.connections) connections = data.connections;
+        processed += data.run?.processed || 0;
+        render();
+        if (body?.action !== "run" || !data.configured || !data.run?.processed || !data.runnable) break;
+        status.textContent = "Processed " + processed + " destination(s); checking the remaining queue…";
+      }
       status.textContent = !data.configured ? "Set ZERNIO_API_KEY in Cloudflare Preview to connect publishing." :
         connections?.overLimit ? "Publishing requires at most two connected Zernio accounts." :
           withAccounts && !connections?.accounts.length ? "Connect YouTube or Instagram in Zernio." :
-            body?.action === "settings" ? "Publishing settings saved." : "";
+            body?.action === "settings" ? "Publishing settings saved." :
+              body?.action === "run" || body?.action === "retry" ?
+                "Processed " + processed + " destination(s). " + (data.runnable ? data.runnable + " still ready to check." : "No other destinations currently due. See individual statuses below.") : "";
     } catch (error) {
-      if (!quiet && auth.currentUser === admin) status.textContent = error.message || "Couldn’t check publishing.";
+      if (auth.currentUser === admin) status.textContent = error.message || "Couldn’t check publishing.";
     } finally {
       busy = false;
     }
@@ -171,7 +186,7 @@ export function initPublishingPanel(auth) {
   panel.querySelector("#publishing-refresh").addEventListener("click", () => void request({ action: "run" }));
   return {
     load: () => request(),
-    check: () => snapshot?.configured ? request({ action: "run" }, false, true) : undefined,
+    check: () => request({ action: "run" }, false, true),
     reset() {
       snapshot = undefined;
       connections = undefined;

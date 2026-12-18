@@ -1,5 +1,5 @@
 import { fetchWithoutRedirect } from "../../lib/edge-fetch.js";
-import { initPublishingPanel } from "./publishing.js?v=scheduler-diagnostics";
+import { initPublishingPanel } from "./publishing.js?v=queue-drain-20261218";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {

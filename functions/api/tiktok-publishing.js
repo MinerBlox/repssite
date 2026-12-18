@@ -63,7 +63,7 @@ export async function onRequest({ request, env }) {
     });
     if (result.busy) return reply(409, { error: "A publishing check is already running." });
     if (result.error) return reply(409, result);
-    return reply(200, scheduled ? result : { ...await publishingStatus(bucket, detectionKey), configured });
+    return reply(200, scheduled ? result : { ...await publishingStatus(bucket, detectionKey), configured, run: result });
   } catch (error) {
     trace.failure("zernio.publishing", error);
     return reply(503, { error: trace.clean(error.message || "Zernio publishing could not be checked.") });

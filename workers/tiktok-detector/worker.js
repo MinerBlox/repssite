@@ -16,6 +16,12 @@ export function shouldCheckTikTok(scheduledTime) {
   return checkTimes.has(londonTime.format(new Date(scheduledTime)));
 }
 
+// The extra invocations are publishing-only, with a fresh subrequest budget.
+export function shouldDrainPublishing(scheduledTime) {
+  const time = londonTime.format(new Date(scheduledTime));
+  return time >= "21:20" && time <= "22:30" && !checkTimes.has(time);
+}
+
 const londonDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
 
 function simulatedTime(now = Date.now()) {
@@ -42,11 +48,11 @@ async function runStage(stages, label, trace, run) {
 }
 
 // Cron and the private diagnostics endpoint share the same R2 lease and runner.
-export async function runAutomation(env, scheduledTime, diagnostic = false, runId) {
+export async function runAutomation(env, scheduledTime, diagnostic = false, runId, publishingOnly = false) {
   const trace = automationTrace(env, runId);
   const started = Date.now();
   const stages = [];
-  const result = { mode: diagnostic ? "diagnostic" : "scheduled", runId: trace.runId,
+  const result = { mode: diagnostic ? "diagnostic" : publishingOnly ? "publishing-only" : "scheduled", runId: trace.runId,
     ukTime: londonTime.format(new Date(scheduledTime)), stages };
   trace.event("scheduler.start", { mode: result.mode, ukTime: result.ukTime });
 
@@ -64,7 +70,7 @@ export async function runAutomation(env, scheduledTime, diagnostic = false, runI
     stages.push({ stage: "Scheduler", state: "passed",
       detail: diagnostic ? "The deployed scheduler acquired the R2 lease and is simulating 21:45 UK time." : "UK schedule matched and the scheduler acquired the R2 lease." });
 
-    const detection = await runStage(stages, "TikTok and RepsCentral drafts", trace, async () => {
+    const detection = publishingOnly ? undefined : await runStage(stages, "TikTok and RepsCentral drafts", trace, async () => {
       const data = await runTikTokDetection({ env, stateKey, trace, dryRun: diagnostic });
       if (data.busy) return { status: 409, detail: "A TikTok check is already running." };
       if (diagnostic) return { status: 200, data };
@@ -104,8 +110,9 @@ export async function runAutomation(env, scheduledTime, diagnostic = false, runI
 export default {
   async scheduled(controller, env) {
     const scheduledTime = controller.scheduledTime;
-    if (!shouldCheckTikTok(scheduledTime)) return;
-    const result = await runAutomation(env, scheduledTime);
+    const detection = shouldCheckTikTok(scheduledTime);
+    if (!detection && !shouldDrainPublishing(scheduledTime)) return;
+    const result = await runAutomation(env, scheduledTime, false, undefined, !detection);
     if (result.status >= 500 || result.stages.some(stage => stage.state === "failed")) {
       throw new Error("TikTok automation had a failed stage. Run ID: " + result.runId);
     }
